@@ -1,0 +1,80 @@
+import appointmentModel from "../models/appointmentModel.js";
+import doctorModel from "../models/doctorModel.js";
+
+// BOOK APPOINTMENT
+const bookAppointment = async (req, res) => {
+  try {
+    const { doctorId, appointmentDate } = req.body;
+
+    if (!doctorId || !appointmentDate) {
+      return res.status(400).json({
+        message: "Doctor and appointment date are required"
+      });
+    }
+
+    const date = new Date(appointmentDate);
+
+    if (isNaN(date.getTime()) || date <= new Date()) {
+      return res.status(400).json({
+        message: "Please select a valid future appointment date"
+      });
+    }
+
+    // Find doctor
+    const doctor = await doctorModel.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor not found"
+      });
+    }
+
+    // Check doctor's live availability
+    if (!doctor.available || doctor.currentStatus !== "available") {
+      return res.status(400).json({
+        message: "Doctor is currently unavailable for booking",
+        currentStatus: doctor.currentStatus,
+        statusMessage: doctor.statusMessage,
+        expectedReturnTime: doctor.expectedReturnTime
+      });
+    }
+
+    // Find appointments on the same UTC calendar day
+    const startOfDay = new Date(date);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(date);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const existingAppointments = await appointmentModel.countDocuments({
+      doctorId,
+      appointmentDate: {
+        $gte: startOfDay,
+        $lte: endOfDay
+      },
+      status: { $ne: "cancelled" }
+    });
+
+    const tokenNumber = existingAppointments + 1;
+
+    // Create appointment
+    const appointment = await appointmentModel.create({
+      patientId: req.user._id,
+      doctorId,
+      appointmentDate: date,
+      tokenNumber
+    });
+
+    res.status(201).json({
+      message: "Appointment booked successfully",
+      appointment
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+export { bookAppointment };
