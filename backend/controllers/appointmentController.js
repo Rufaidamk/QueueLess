@@ -130,6 +130,55 @@ const cancelAppointment = async (req, res) => {
     });
   }
 };
+// GET ALL APPOINTMENTS (ADMIN)
+const getAllAppointments = async (req, res) => {
+  try {
+    const appointments = await appointmentModel
+      .find()
+      .populate("patientId", "name email")
+      .populate("doctorId", "name specialization consultationFee")
+      .sort({ appointmentDate: 1 });
+
+    res.status(200).json({
+      message: "All appointments fetched successfully",
+      appointments
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+// GET DOCTOR APPOINTMENTS
+const getDoctorAppointments = async (req, res) => {
+  try {
+    const doctor = await doctorModel.findOne({
+      userId: req.user._id
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor profile not found"
+      });
+    }
+
+    const appointments = await appointmentModel
+      .find({ doctorId: doctor._id })
+      .populate("patientId", "name email")
+      .sort({ appointmentDate: 1 });
+
+    res.status(200).json({
+      message: "Doctor appointments fetched successfully",
+      appointments
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
 
 
-export { bookAppointment ,getMyAppointments ,cancelAppointment };
+export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments};
