@@ -94,6 +94,42 @@ const getMyAppointments = async (req, res) => {
     });
   }
 };
+// CANCEL APPOINTMENT
+const cancelAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.body;
+
+    const appointment = await appointmentModel.findOne({
+      _id: appointmentId,
+      patientId: req.user._id
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        message: "Appointment not found"
+      });
+    }
+
+    if (appointment.status !== "booked") {
+      return res.status(400).json({
+        message: "Only booked appointments can be cancelled"
+      });
+    }
+
+    appointment.status = "cancelled";
+    await appointment.save();
+
+    res.status(200).json({
+      message: "Appointment cancelled successfully",
+      appointment
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
 
 
-export { bookAppointment ,getMyAppointments  };
+export { bookAppointment ,getMyAppointments ,cancelAppointment };
