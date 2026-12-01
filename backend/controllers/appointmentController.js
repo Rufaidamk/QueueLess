@@ -179,6 +179,51 @@ const getDoctorAppointments = async (req, res) => {
     });
   }
 };
+// COMPLETE APPOINTMENT
+const completeAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.body;
 
+    const doctor = await doctorModel.findOne({
+      userId: req.user._id
+    });
 
-export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments};
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor profile not found"
+      });
+    }
+
+    const appointment = await appointmentModel.findOne({
+      _id: appointmentId,
+      doctorId: doctor._id
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        message: "Appointment not found"
+      });
+    }
+
+    if (appointment.status !== "booked") {
+      return res.status(400).json({
+        message: "Only booked appointments can be completed"
+      });
+    }
+
+    appointment.status = "completed";
+    await appointment.save();
+
+    res.status(200).json({
+      message: "Appointment completed successfully",
+      appointment
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments ,completeAppointment};
