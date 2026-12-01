@@ -76,5 +76,24 @@ const bookAppointment = async (req, res) => {
     });
   }
 };
+// GET PATIENT APPOINTMENTS
+const getMyAppointments = async (req, res) => {
+  try {
+    const appointments = await appointmentModel
+      .find({ patientId: req.user._id })
+      .populate("doctorId", "name specialization consultationFee")
+      .sort({ appointmentDate: 1 });
 
-export { bookAppointment };
+    res.status(200).json({
+      message: "Appointments fetched successfully",
+      appointments,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+
+export { bookAppointment ,getMyAppointments  };
