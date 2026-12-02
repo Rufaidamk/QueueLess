@@ -8,7 +8,7 @@ const bookAppointment = async (req, res) => {
 
     if (!doctorId || !appointmentDate) {
       return res.status(400).json({
-        message: "Doctor and appointment date are required"
+        message: "Doctor and appointment date are required",
       });
     }
 
@@ -16,7 +16,7 @@ const bookAppointment = async (req, res) => {
 
     if (isNaN(date.getTime()) || date <= new Date()) {
       return res.status(400).json({
-        message: "Please select a valid future appointment date"
+        message: "Please select a valid future appointment date",
       });
     }
 
@@ -25,7 +25,7 @@ const bookAppointment = async (req, res) => {
 
     if (!doctor) {
       return res.status(404).json({
-        message: "Doctor not found"
+        message: "Doctor not found",
       });
     }
 
@@ -35,7 +35,7 @@ const bookAppointment = async (req, res) => {
         message: "Doctor is currently unavailable for booking",
         currentStatus: doctor.currentStatus,
         statusMessage: doctor.statusMessage,
-        expectedReturnTime: doctor.expectedReturnTime
+        expectedReturnTime: doctor.expectedReturnTime,
       });
     }
 
@@ -50,9 +50,9 @@ const bookAppointment = async (req, res) => {
       doctorId,
       appointmentDate: {
         $gte: startOfDay,
-        $lte: endOfDay
+        $lte: endOfDay,
       },
-      status: { $ne: "cancelled" }
+      status: { $ne: "cancelled" },
     });
 
     const tokenNumber = existingAppointments + 1;
@@ -62,17 +62,23 @@ const bookAppointment = async (req, res) => {
       patientId: req.user._id,
       doctorId,
       appointmentDate: date,
-      tokenNumber
+      tokenNumber,
+    });
+
+    const io = req.app.get("io");
+
+    io.emit("queueUpdated", {
+      doctorId: appointment.doctorId,
+      appointmentDate: appointment.appointmentDate,
     });
 
     res.status(201).json({
       message: "Appointment booked successfully",
-      appointment
+      appointment,
     });
-
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -101,32 +107,46 @@ const cancelAppointment = async (req, res) => {
 
     const appointment = await appointmentModel.findOne({
       _id: appointmentId,
-      patientId: req.user._id
+      patientId: req.user._id,
     });
 
     if (!appointment) {
       return res.status(404).json({
-        message: "Appointment not found"
+        message: "Appointment not found",
       });
     }
 
     if (appointment.status !== "booked") {
       return res.status(400).json({
-        message: "Only booked appointments can be cancelled"
+        message: "Only booked appointments can be cancelled",
       });
     }
 
     appointment.status = "cancelled";
     await appointment.save();
 
-    res.status(200).json({
-      message: "Appointment cancelled successfully",
-      appointment
+    appointment.status = "cancelled";
+    await appointment.save();
+
+    const io = req.app.get("io");
+
+    io.emit("queueUpdated", {
+      doctorId: appointment.doctorId,
+      appointmentDate: appointment.appointmentDate,
     });
 
+    res.status(200).json({
+      message: "Appointment cancelled successfully",
+      appointment,
+    });
+
+    res.status(200).json({
+      message: "Appointment cancelled successfully",
+      appointment,
+    });
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -141,12 +161,11 @@ const getAllAppointments = async (req, res) => {
 
     res.status(200).json({
       message: "All appointments fetched successfully",
-      appointments
+      appointments,
     });
-
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -154,12 +173,12 @@ const getAllAppointments = async (req, res) => {
 const getDoctorAppointments = async (req, res) => {
   try {
     const doctor = await doctorModel.findOne({
-      userId: req.user._id
+      userId: req.user._id,
     });
 
     if (!doctor) {
       return res.status(404).json({
-        message: "Doctor profile not found"
+        message: "Doctor profile not found",
       });
     }
 
@@ -170,12 +189,11 @@ const getDoctorAppointments = async (req, res) => {
 
     res.status(200).json({
       message: "Doctor appointments fetched successfully",
-      appointments
+      appointments,
     });
-
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -185,43 +203,49 @@ const completeAppointment = async (req, res) => {
     const { appointmentId } = req.body;
 
     const doctor = await doctorModel.findOne({
-      userId: req.user._id
+      userId: req.user._id,
     });
 
     if (!doctor) {
       return res.status(404).json({
-        message: "Doctor profile not found"
+        message: "Doctor profile not found",
       });
     }
 
     const appointment = await appointmentModel.findOne({
       _id: appointmentId,
-      doctorId: doctor._id
+      doctorId: doctor._id,
     });
 
     if (!appointment) {
       return res.status(404).json({
-        message: "Appointment not found"
+        message: "Appointment not found",
       });
     }
 
     if (appointment.status !== "booked") {
       return res.status(400).json({
-        message: "Only booked appointments can be completed"
+        message: "Only booked appointments can be completed",
       });
     }
 
     appointment.status = "completed";
     await appointment.save();
 
-    res.status(200).json({
-      message: "Appointment completed successfully",
-      appointment
+    const io = req.app.get("io");
+
+    io.emit("queueUpdated", {
+      doctorId: doctor._id,
+      appointmentDate: appointment.appointmentDate,
     });
 
+    res.status(200).json({
+      message: "Appointment completed successfully",
+      appointment,
+    });
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -232,18 +256,18 @@ const getQueuePosition = async (req, res) => {
 
     const appointment = await appointmentModel.findOne({
       _id: appointmentId,
-      patientId: req.user._id
+      patientId: req.user._id,
     });
 
     if (!appointment) {
       return res.status(404).json({
-        message: "Appointment not found"
+        message: "Appointment not found",
       });
     }
 
     if (appointment.status !== "booked") {
       return res.status(400).json({
-        message: "Queue position is available only for booked appointments"
+        message: "Queue position is available only for booked appointments",
       });
     }
 
@@ -257,10 +281,10 @@ const getQueuePosition = async (req, res) => {
       doctorId: appointment.doctorId,
       appointmentDate: {
         $gte: startOfDay,
-        $lte: endOfDay
+        $lte: endOfDay,
       },
       tokenNumber: { $lt: appointment.tokenNumber },
-      status: "booked"
+      status: "booked",
     });
 
     const estimatedWaitingTime = patientsAhead * 15;
@@ -270,14 +294,21 @@ const getQueuePosition = async (req, res) => {
       tokenNumber: appointment.tokenNumber,
       patientsAhead,
       estimatedWaitingTime,
-      estimatedWaitingTimeUnit: "minutes"
+      estimatedWaitingTimeUnit: "minutes",
     });
-
   } catch (error) {
     res.status(500).json({
-      message: error.message
+      message: error.message,
     });
   }
 };
 
-export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments ,completeAppointment ,getQueuePosition};
+export {
+  bookAppointment,
+  getMyAppointments,
+  cancelAppointment,
+  getAllAppointments,
+  getDoctorAppointments,
+  completeAppointment,
+  getQueuePosition,
+};
