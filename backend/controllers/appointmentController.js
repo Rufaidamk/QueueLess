@@ -225,5 +225,59 @@ const completeAppointment = async (req, res) => {
     });
   }
 };
+// GET QUEUE POSITION
+const getQueuePosition = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
 
-export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments ,completeAppointment};
+    const appointment = await appointmentModel.findOne({
+      _id: appointmentId,
+      patientId: req.user._id
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        message: "Appointment not found"
+      });
+    }
+
+    if (appointment.status !== "booked") {
+      return res.status(400).json({
+        message: "Queue position is available only for booked appointments"
+      });
+    }
+
+    const startOfDay = new Date(appointment.appointmentDate);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(appointment.appointmentDate);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const patientsAhead = await appointmentModel.countDocuments({
+      doctorId: appointment.doctorId,
+      appointmentDate: {
+        $gte: startOfDay,
+        $lte: endOfDay
+      },
+      tokenNumber: { $lt: appointment.tokenNumber },
+      status: "booked"
+    });
+
+    const estimatedWaitingTime = patientsAhead * 15;
+
+    res.status(200).json({
+      message: "Queue position fetched successfully",
+      tokenNumber: appointment.tokenNumber,
+      patientsAhead,
+      estimatedWaitingTime,
+      estimatedWaitingTimeUnit: "minutes"
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+export { bookAppointment ,getMyAppointments ,cancelAppointment ,getAllAppointments ,getDoctorAppointments ,completeAppointment ,getQueuePosition};
