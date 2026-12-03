@@ -1,16 +1,20 @@
+import { Routes, Route } from 'react-router-dom'
+
+import Login from './pages/Login'
+import Register from './pages/Register'
+import PatientDashboard from './pages/PatientDashboard'
+import DoctorDashboard from './pages/DoctorDashboard'
+import AdminDashboard from './pages/AdminDashboard'
+
 function App() {
   return (
-    <div className="min-h-screen bg-blue-950 flex flex-col items-center justify-center text-white">
-      <h1 className="text-5xl font-bold">QueueLess</h1>
-
-      <p className="mt-4 text-lg text-blue-200">
-        Smart Hospital Appointment & Queue Management
-      </p>
-
-      <button className="mt-6 rounded-lg bg-white px-6 py-3 font-semibold text-blue-950">
-        Get Started
-      </button>
-    </div>
+    <Routes>
+      <Route path="/" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/patient" element={<PatientDashboard />} />
+      <Route path="/doctor" element={<DoctorDashboard />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+    </Routes>
   )
 }
 
