@@ -202,4 +202,29 @@ const updateDoctorStatus = async (req, res) => {
     });
   }
 };
-export { addDoctor, updateAvailability ,getAllDoctors , getDoctorById ,updateDoctorStatus};
+
+// GET LOGGED-IN DOCTOR PROFILE
+const getMyDoctorProfile = async (req, res) => {
+  try {
+    const doctor = await doctorModel.findOne({
+      userId: req.user._id
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor profile not found"
+      });
+    }
+
+    res.status(200).json({
+      message: "Doctor profile fetched successfully",
+      doctor
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+export { addDoctor, updateAvailability ,getAllDoctors , getDoctorById ,getMyDoctorProfile,updateDoctorStatus};

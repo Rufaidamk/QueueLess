@@ -1,6 +1,6 @@
 import express from 'express';
 import authMiddleware from "../middlewares/authMiddleware.js";
-import { addDoctor,updateAvailability ,getAllDoctors ,getDoctorById ,updateDoctorStatus } from '../controllers/doctorController.js';
+import { addDoctor,updateAvailability ,getMyDoctorProfile,getAllDoctors ,getDoctorById ,updateDoctorStatus } from '../controllers/doctorController.js';
 import adminMiddleware from '../middlewares/adminMiddleware.js';
 import  doctorMiddleware from '../middlewares/doctorMiddleware.js';
 
@@ -13,5 +13,6 @@ doctorRouter.patch("availability", authMiddleware, doctorMiddleware, updateAvail
 doctorRouter.get("/all", getAllDoctors);
 doctorRouter.get("/:id", getDoctorById);
 doctorRouter.patch( "/status", authMiddleware, doctorMiddleware, updateDoctorStatus);
+doctorRouter.get("/me", authMiddleware,doctorMiddleware, getMyDoctorProfile);
 
 export default doctorRouter;
