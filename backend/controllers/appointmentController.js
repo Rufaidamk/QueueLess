@@ -137,10 +137,7 @@ const cancelAppointment = async (req, res) => {
       appointment,
     });
 
-    res.status(200).json({
-      message: "Appointment cancelled successfully",
-      appointment,
-    });
+   
   } catch (error) {
     res.status(500).json({
       message: error.message,
