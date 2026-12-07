@@ -125,9 +125,6 @@ const cancelAppointment = async (req, res) => {
     appointment.status = "cancelled";
     await appointment.save();
 
-    appointment.status = "cancelled";
-    await appointment.save();
-
     const io = req.app.get("io");
 
     io.emit("queueUpdated", {
