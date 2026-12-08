@@ -6,9 +6,8 @@ import { useNavigate } from "react-router-dom";
 function PatientDashboard() {
   const [doctors, setDoctors] = useState([]);
   const [appointments, setAppointments] = useState([]);
-  const [appointmentDate, setAppointmentDate] = useState("");
-  const [selectedTime, setSelectedTime] = useState("");
   const [queueDetails, setQueueDetails] = useState({});
+  const [doctorSelections, setDoctorSelections] = useState({});
 
   const navigate = useNavigate();
   const handleLogout = () => {
@@ -65,13 +64,15 @@ function PatientDashboard() {
   };
 
   const handleBookAppointment = async (doctorId) => {
-    if (!appointmentDate || !selectedTime) {
+    const selection = doctorSelections[doctorId];
+
+    if (!selection?.date || !selection?.time) {
       alert("Please select an appointment date and time");
       return;
     }
 
     const appointmentDateTime = new Date(
-      `${appointmentDate}T${selectedTime}:00`,
+      `${selection.date}T${selection.time}:00`,
     ).toISOString();
 
     try {
@@ -82,8 +83,11 @@ function PatientDashboard() {
 
       alert(response.data.message || "Appointment booked successfully!");
 
-      setAppointmentDate("");
-      setSelectedTime("");
+      setDoctorSelections((prev) => ({
+        ...prev,
+        [doctorId]: { date: "", time: "" },
+      }));
+
       fetchAppointments();
     } catch (error) {
       alert(error.response?.data?.message || "Booking failed");
@@ -151,8 +155,6 @@ function PatientDashboard() {
   return (
     <div className="min-h-screen bg-gray-100 p-8">
       <div className="max-w-6xl mx-auto">
-        
-
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold text-blue-950">
             Welcome, {user.name}!
@@ -177,9 +179,6 @@ function PatientDashboard() {
                 </h3>
 
                 <p className="text-gray-500 mt-2">{doctor.specialization}</p>
-                {/* <p className="mt-2 text-sm font-semibold">
-                  Status: {doctor.currentStatus || "available"}
-                </p> */}
 
                 <div className="mt-3">
                   <p className="text-xs font-medium text-gray-700 mb-1">
@@ -216,15 +215,22 @@ function PatientDashboard() {
                 </p>
                 <input
                   type="date"
-                  value={appointmentDate}
+                  value={doctorSelections[doctor._id]?.date || ""}
                   min={new Date().toLocaleDateString("en-CA")}
-                  onChange={(e) => {
-                    setAppointmentDate(e.target.value);
-                    setSelectedTime("");
-                  }}
+                  onChange={(e) =>
+                    setDoctorSelections((prev) => ({
+                      ...prev,
+                      [doctor._id]: {
+                        ...prev[doctor._id],
+                        date: e.target.value,
+                        time: "",
+                      },
+                    }))
+                  }
                   className="w-full border p-3 rounded-lg mt-4"
                 />
-                {appointmentDate && (
+
+                {doctorSelections[doctor._id]?.date && (
                   <div className="mt-4">
                     <h4 className="font-semibold text-blue-950 mb-3">
                       Available Time Slots
@@ -242,14 +248,22 @@ function PatientDashboard() {
                         "12:30",
                       ].map((time) => (
                         <button
-                          key={time}
-                          type="button"
-                          onClick={() => setSelectedTime(time)}
                           className={`p-2 rounded-lg border ${
-                            selectedTime === time
+                            doctorSelections[doctor._id]?.time === time
                               ? "bg-blue-950 text-white"
                               : "bg-white text-blue-950"
                           }`}
+                          key={time}
+                          type="button"
+                          onClick={() =>
+                            setDoctorSelections((prev) => ({
+                              ...prev,
+                              [doctor._id]: {
+                                ...prev[doctor._id],
+                                time,
+                              },
+                            }))
+                          }
                         >
                           {new Date(`2000-01-01T${time}:00`).toLocaleTimeString(
                             "en-US",
