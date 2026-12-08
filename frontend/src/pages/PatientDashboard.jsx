@@ -130,11 +130,18 @@ function PatientDashboard() {
       fetchAppointments();
     };
 
+    const handleDoctorStatusUpdate = () => {
+      fetchDoctors();
+    };
+
     socket.on("queueUpdated", handleQueueUpdate);
+    socket.on("doctorStatusUpdated", handleDoctorStatusUpdate);
+
     socket.connect();
 
     return () => {
       socket.off("queueUpdated", handleQueueUpdate);
+      socket.off("doctorStatusUpdated", handleDoctorStatusUpdate);
       socket.disconnect();
     };
   }, []);
@@ -144,9 +151,7 @@ function PatientDashboard() {
   return (
     <div className="min-h-screen bg-gray-100 p-8">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold text-blue-950">
-          Welcome, {user.name}!
-        </h1>
+        
 
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold text-blue-950">
