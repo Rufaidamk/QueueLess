@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import API from "../services/api";
+import socket from "../services/socket";
+import { useNavigate } from "react-router-dom";
 
 function PatientDashboard() {
   const [doctors, setDoctors] = useState([]);
@@ -7,6 +9,13 @@ function PatientDashboard() {
   const [appointmentDate, setAppointmentDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [queueDetails, setQueueDetails] = useState({});
+
+  const navigate = useNavigate();
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/");
+  };
 
   const fetchDoctors = async () => {
     try {
@@ -16,14 +25,45 @@ function PatientDashboard() {
       console.log(error);
     }
   };
+
   const fetchAppointments = async () => {
     try {
       const response = await API.get("/appointment/my");
-      setAppointments(response.data.appointments);
+      const updatedAppointments = response.data.appointments;
+
+      setAppointments(updatedAppointments);
+
+      const bookedAppointments = updatedAppointments.filter(
+        (appointment) => appointment.status === "booked",
+      );
+
+      const queueResponses = await Promise.all(
+        bookedAppointments.map(async (appointment) => {
+          const queueResponse = await API.get(
+            `/appointment/queue/${appointment._id}`,
+          );
+
+          return {
+            appointmentId: appointment._id,
+            queueData: queueResponse.data,
+          };
+        }),
+      );
+
+      setQueueDetails((prev) => {
+        const updatedQueueDetails = { ...prev };
+
+        queueResponses.forEach(({ appointmentId, queueData }) => {
+          updatedQueueDetails[appointmentId] = queueData;
+        });
+
+        return updatedQueueDetails;
+      });
     } catch (error) {
       console.log(error);
     }
   };
+
   const handleBookAppointment = async (doctorId) => {
     if (!appointmentDate || !selectedTime) {
       alert("Please select an appointment date and time");
@@ -85,6 +125,18 @@ function PatientDashboard() {
   useEffect(() => {
     fetchDoctors();
     fetchAppointments();
+
+    const handleQueueUpdate = () => {
+      fetchAppointments();
+    };
+
+    socket.on("queueUpdated", handleQueueUpdate);
+    socket.connect();
+
+    return () => {
+      socket.off("queueUpdated", handleQueueUpdate);
+      socket.disconnect();
+    };
   }, []);
 
   const user = JSON.parse(localStorage.getItem("user"));
@@ -95,6 +147,19 @@ function PatientDashboard() {
         <h1 className="text-3xl font-bold text-blue-950">
           Welcome, {user.name}!
         </h1>
+
+        <div className="flex justify-between items-center">
+          <h1 className="text-3xl font-bold text-blue-950">
+            Welcome, {user.name}!
+          </h1>
+
+          <button
+            onClick={handleLogout}
+            className="bg-red-600 text-white px-5 py-2 rounded-lg hover:bg-red-700"
+          >
+            Logout
+          </button>
+        </div>
         <div className="mt-10">
           <h2 className="text-2xl font-bold text-blue-950 mb-5">
             Available Doctors
@@ -107,9 +172,33 @@ function PatientDashboard() {
                 </h3>
 
                 <p className="text-gray-500 mt-2">{doctor.specialization}</p>
-                <p className="mt-2 text-sm font-semibold">
+                {/* <p className="mt-2 text-sm font-semibold">
                   Status: {doctor.currentStatus || "available"}
-                </p>
+                </p> */}
+
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-gray-700 mb-1">
+                    Doctor Status
+                  </p>
+
+                  <span
+                    className={`inline-block px-3 py-1 rounded-full text-[12px] font-medium  ${
+                      (doctor.currentStatus || "available") === "available"
+                        ? "bg-green-100 text-green-700"
+                        : doctor.currentStatus === "emergency"
+                          ? "bg-red-100 text-red-700"
+                          : doctor.currentStatus === "on_break"
+                            ? "bg-yellow-100 text-yellow-700"
+                            : doctor.currentStatus === "unavailable"
+                              ? "bg-gray-200 text-gray-700"
+                              : "bg-orange-100 text-orange-700"
+                    }`}
+                  >
+                    {(doctor.currentStatus || "available")
+                      .replaceAll("_", " ")
+                      .toUpperCase()}
+                  </span>
+                </div>
 
                 {doctor.statusMessage && (
                   <p className="text-red-500 text-sm mt-1">
