@@ -1,6 +1,7 @@
 import appointmentModel from "../models/appointmentModel.js";
 import doctorModel from "../models/doctorModel.js";
 
+
 // BOOK APPOINTMENT
 const bookAppointment = async (req, res) => {
   try {

@@ -19,6 +19,10 @@ const doctorSchema =new mongoose.Schema({
 statusMessage: { type: String, default: ""},
 expectedReturnTime: { type: Date,default: null},
 statusUpdatedAt: { type: Date,  default: Date.now},
+
+profilePicture: { url: {type: String,default: "",},
+             publicId: { type: String, default: "",},
+},
 hospitalName: { type: String, required: true }
 }, { timestamps: true });
 
