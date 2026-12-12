@@ -23,7 +23,7 @@ function Register() {
 
       console.log(response.data);
 
-      navigate("/");
+      navigate("/login");
     } catch (error) {
       setError(error.response?.data?.message || "Registration failed");
     }

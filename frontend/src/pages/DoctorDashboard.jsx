@@ -12,6 +12,17 @@ function DoctorDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
 
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    qualifications: "",
+    specialization: "",
+    experience: "",
+    hospitalName: "",
+    consultationFee: "",
+  });
+
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const displayName = (user?.name || "").replace(/^Dr\.?\s+/i, "");
@@ -50,6 +61,54 @@ function DoctorDashboard() {
     navigate("/");
   };
 
+  const handleEditProfile = () => {
+    setProfileForm({
+      name: doctorProfile?.name || "",
+      qualifications: doctorProfile?.qualifications?.join(", ") || "",
+      specialization: doctorProfile?.specialization || "",
+      experience: doctorProfile?.experience ?? "",
+      hospitalName: doctorProfile?.hospitalName || "",
+      consultationFee: doctorProfile?.consultationFee ?? "",
+    });
+
+    setIsEditingProfile(true);
+  };
+  // save profile
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+
+    try {
+      const updatedData = {
+        ...profileForm,
+        qualifications: profileForm.qualifications
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item !== ""),
+        experience: Number(profileForm.experience),
+        consultationFee: Number(profileForm.consultationFee),
+      };
+
+      const response = await API.patch("/doctor/profile", updatedData);
+
+      setDoctorProfile(response.data.doctor);
+
+      setIsEditingProfile(false);
+
+      alert("Profile updated successfully!");
+    } catch (error) {
+      alert(error.response?.data?.message || "Unable to update profile");
+    }
+  };
+  // profile changing
+  const handleProfileChange = (e) => {
+    const { name, value } = e.target;
+
+    setProfileForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
   const handleCompleteAppointment = async (appointmentId) => {
     try {
       const response = await API.patch("/appointment/complete", {
@@ -86,26 +145,26 @@ function DoctorDashboard() {
   }, []);
 
   useEffect(() => {
-  if (!doctorProfile?._id) return;
+    if (!doctorProfile?._id) return;
 
-  const socket = io("http://localhost:5000");
+    const socket = io("http://localhost:5000");
 
-  socket.on("queueUpdated", (data) => {
-    if (String(data.doctorId) === String(doctorProfile._id)) {
-      API.get("/appointment/doctor")
-        .then((response) => {
-          setAppointments(response.data.appointments);
-        })
-        .catch((error) => {
-          console.log(error);
-        });
-    }
-  });
+    socket.on("queueUpdated", (data) => {
+      if (String(data.doctorId) === String(doctorProfile._id)) {
+        API.get("/appointment/doctor")
+          .then((response) => {
+            setAppointments(response.data.appointments);
+          })
+          .catch((error) => {
+            console.log(error);
+          });
+      }
+    });
 
-  return () => {
-    socket.disconnect();
-  };
-}, [doctorProfile?._id]);
+    return () => {
+      socket.disconnect();
+    };
+  }, [doctorProfile?._id]);
 
   const bookedCount = appointments.filter(
     (item) => item.status === "booked",
@@ -144,19 +203,19 @@ function DoctorDashboard() {
 
   const statusColor =
     currentStatus === "available"
-      ? "bg-green-100 text-green-700"
+      ? "bg-[#DDF8F8] text-[#087E87]"
       : currentStatus === "emergency"
         ? "bg-red-100 text-red-700"
-        : "bg-amber-100 text-amber-700";
+        : "bg-[#FFF4D6] text-[#956500]";
 
   const getAppointmentColor = (status) => {
-    if (status === "completed") return "bg-green-100 text-green-700";
+    if (status === "completed") return "bg-[#DDF8F8] text-[#087E87]";
     if (status === "cancelled") return "bg-red-100 text-red-700";
-    return "bg-blue-100 text-blue-700";
+    return "bg-[#E8EDFF] text-[#253B7A]";
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 md:flex">
+    <div className="min-h-screen bg--[#F4F7FC] md:flex">
       {/* Sidebar */}
       <aside className="w-full md:w-64 bg-blue-950 text-white md:min-h-screen md:fixed md:inset-y-0 md:left-0 flex flex-col">
         <div className="px-7 py-7 border-b border-blue-900">
@@ -169,12 +228,18 @@ function DoctorDashboard() {
         </div>
 
         <div className="p-6 border-b border-blue-900">
-          <div className="w-12 h-12 rounded-full bg-cyan-500 flex items-center justify-center text-xl font-bold text-blue-950">
-            {user?.name?.charAt(0)?.toUpperCase() || "D"}
+          <div className="w-12 h-12 rounded-full overflow-hidden bg-cyan-500 flex items-center justify-center text-xl font-bold text-blue-950">
+            {doctorProfile?.profilePicture?.url ? (
+              <img
+                src={doctorProfile.profilePicture.url}
+                alt="Doctor Profile"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              user?.name?.charAt(0)?.toUpperCase() || "D"
+            )}
           </div>
-          <h3 className="font-semibold mt-3">
-           Dr.  {displayName}
-          </h3>
+          <h3 className="font-semibold mt-3">Dr. {displayName}</h3>
           <p className="text-xs text-blue-300 mt-1">
             {doctorProfile?.specialization || "Doctor"}
           </p>
@@ -221,9 +286,9 @@ function DoctorDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 md:ml-64 min-w-0">
+      <main className="flex-1 md:ml-64 min-w-0 bg-[#F4F7FC]">
         {/* Topbar */}
-        <header className="bg-white border-b border-slate-200 px-5 md:px-10 py-5 flex justify-between items-center">
+        <header className="bg-white border-b border-[#E5EAF3] px-5 md:px-10 py-5 flex justify-between items-center">
           <div>
             <h2 className="text-xl font-bold text-slate-800">
               Doctor Dashboard
@@ -239,8 +304,16 @@ function DoctorDashboard() {
             >
               {statusLabels[currentStatus] || currentStatus}
             </span>
-            <div className="hidden sm:flex w-10 h-10 rounded-full bg-blue-100 text-blue-950 items-center justify-center font-bold">
-              {user?.name?.charAt(0)?.toUpperCase() || "D"}
+            <div className="hidden sm:flex w-10 h-10 rounded-full overflow-hidden bg-blue-100 text-blue-950 items-center justify-center font-bold">
+              {doctorProfile?.profilePicture?.url ? (
+                <img
+                  src={doctorProfile.profilePicture.url}
+                  alt="Doctor Profile"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                user?.name?.charAt(0)?.toUpperCase() || "D"
+              )}
             </div>
           </div>
         </header>
@@ -497,40 +570,196 @@ function DoctorDashboard() {
               My Profile
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Doctor Name</p>
-                <p className="font-semibold text-slate-800 mt-1">Dr. {displayName}</p>
-              </div>
-            
+            {isEditingProfile ? (
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Doctor Name
+                  </label>
+                  <input
+                    name="name"
+                    value={profileForm.name}
+                    onChange={handleProfileChange}
+                    className="w-full border rounded-lg p-3"
+                    required
+                  />
+                </div>
 
-              <div>
-                <p className="text-xs text-slate-500 uppercase">
-                  Specialization
-                </p>
-                <p className="font-semibold text-slate-800 mt-1">
-                  {doctorProfile?.specialization || "Not available"}
-                </p>
-              </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Qualifications
+                  </label>
+                  <input
+                    name="qualifications"
+                    value={profileForm.qualifications}
+                    onChange={handleProfileChange}
+                    placeholder="MBBS, DNB, MD"
+                    className="w-full border rounded-lg p-3"
+                  />
+                </div>
 
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Hospital</p>
-                <p className="font-semibold text-slate-800 mt-1">
-                  {doctorProfile?.hospitalName || "Not available"}
-                </p>
-              </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Specialization
+                  </label>
+                  <input
+                    name="specialization"
+                    value={profileForm.specialization}
+                    onChange={handleProfileChange}
+                    className="w-full border rounded-lg p-3"
+                    required
+                  />
+                </div>
 
-              <div>
-                <p className="text-xs text-slate-500 uppercase">
-                  Consultation Fee
-                </p>
-                <p className="font-semibold text-slate-800 mt-1">
-                  {doctorProfile?.consultationFee != null
-                    ? `₹${doctorProfile.consultationFee}`
-                    : "Not available"}
-                </p>
-              </div>
-            </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Experience (Years)
+                  </label>
+                  <input
+                    type="number"
+                    name="experience"
+                    value={profileForm.experience}
+                    onChange={handleProfileChange}
+                    className="w-full border rounded-lg p-3"
+                    min="0"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Hospital Name
+                  </label>
+                  <input
+                    name="hospitalName"
+                    value={profileForm.hospitalName}
+                    onChange={handleProfileChange}
+                    className="w-full border rounded-lg p-3"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Consultation Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="consultationFee"
+                    value={profileForm.consultationFee}
+                    onChange={handleProfileChange}
+                    className="w-full border rounded-lg p-3"
+                    min="0"
+                    required
+                  />
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    type="submit"
+                    className="bg-blue-950 text-white px-6 py-3 rounded-lg font-semibold"
+                  >
+                    Save Changes
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingProfile(false)}
+                    className="border border-slate-300 px-6 py-3 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-20 h-20 rounded-full overflow-hidden bg-blue-100 flex items-center justify-center">
+                    {doctorProfile?.profilePicture?.url ? (
+                      <img
+                        src={doctorProfile.profilePicture.url}
+                        alt="Doctor Profile"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-2xl font-bold text-blue-950">
+                        {user?.name?.charAt(0)?.toUpperCase() || "D"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-lg text-slate-800">
+                      Dr. {displayName}
+                    </p>
+                    <p className="text-sm text-slate-500">
+                      {doctorProfile?.specialization || "Doctor"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">
+                      Doctor Name
+                    </p>
+                    <p className="font-semibold mt-1">Dr. {displayName}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">
+                      Qualifications
+                    </p>
+                    <p className="font-semibold mt-1">
+                      {doctorProfile?.qualifications?.join(", ") || "Not added"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">
+                      Specialization
+                    </p>
+                    <p className="font-semibold mt-1">
+                      {doctorProfile?.specialization || "Not available"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">
+                      Experience
+                    </p>
+                    <p className="font-semibold mt-1">
+                      {doctorProfile?.experience ?? 0} years
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">Hospital</p>
+                    <p className="font-semibold mt-1">
+                      {doctorProfile?.hospitalName || "Not available"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase">
+                      Consultation Fee
+                    </p>
+                    <p className="font-semibold mt-1">
+                      {doctorProfile?.consultationFee != null
+                        ? `₹${doctorProfile.consultationFee}`
+                        : "Not available"}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleEditProfile}
+                  className="mt-6 bg-blue-950 hover:bg-blue-900 text-white px-6 py-3 rounded-lg font-semibold"
+                >
+                  Edit Profile
+                </button>
+              </>
+            )}
           </section>
         </div>
       </main>

@@ -1,6 +1,28 @@
 import doctorModel from "../models/doctorModel.js";
 import userModel from "../models/userModel.js";
 import bcrypt from "bcryptjs";
+import cloudinary from "../config/cloudinary.js";
+
+
+const uploadToCloudinary = (fileBuffer) => {
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: "queueless/doctors",
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(result);
+        }
+      }
+    );
+
+    uploadStream.end(fileBuffer);
+  });
+};
+
 
 // ADD DOCTOR
 const addDoctor = async (req, res) => {
@@ -223,11 +245,7 @@ const getMyDoctorProfile = async (req, res) => {
       message: "Doctor profile fetched successfully",
       doctor,
     });
-  // } catch (error) {
-  //   res.status(500).json({
-  //     message: error.message,
-  //   });
-  // }
+
   } catch (error) {
   console.error("GET DOCTOR PROFILE ERROR:", error);
 
@@ -236,6 +254,86 @@ const getMyDoctorProfile = async (req, res) => {
   });
 }
 };
+
+
+const updateDoctorProfile = async (req, res) => {
+  try {
+    const {
+      name,
+      specialization,
+      qualifications,
+      experience,
+      consultationFee,
+      hospitalName,
+    } = req.body;
+
+    const doctor = await doctorModel.findOne({
+      userId: req.user._id,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor profile not found",
+      });
+    }
+
+    // Update text fields
+    if (name !== undefined) {
+      doctor.name = name;
+    }
+
+    if (specialization !== undefined) {
+      doctor.specialization = specialization;
+    }
+    if (qualifications !== undefined) {
+       doctor.qualifications = qualifications;
+    }
+
+    if (experience !== undefined) {
+      doctor.experience = experience;
+    }
+
+    if (consultationFee !== undefined) {
+      doctor.consultationFee = consultationFee;
+    }
+
+    if (hospitalName !== undefined) {
+      doctor.hospitalName = hospitalName;
+    }
+
+    // Upload profile picture if provided
+    if (req.file) {
+      const result = await uploadToCloudinary(req.file.buffer);
+
+      doctor.profilePicture = {
+        url: result.secure_url,
+        publicId: result.public_id,
+      };
+    }
+
+    await doctor.save();
+
+    // Keep User name synchronised with Doctor name
+    if (name !== undefined) {
+      await userModel.findByIdAndUpdate(
+        req.user._id,
+        { name }
+      );
+    }
+
+    res.status(200).json({
+      message: "Doctor profile updated successfully",
+      doctor,
+    });
+  } catch (error) {
+    console.error("UPDATE DOCTOR PROFILE ERROR:", error);
+
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
 export {
   addDoctor,
   updateAvailability,
@@ -243,4 +341,5 @@ export {
   getDoctorById,
   getMyDoctorProfile,
   updateDoctorStatus,
+  updateDoctorProfile
 };

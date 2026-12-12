@@ -4,6 +4,7 @@ const doctorSchema =new mongoose.Schema({
      name:{type:String,required:true},
      userId: { type: mongoose.Schema.Types.ObjectId,ref: 'User',required: true},
     specialization: {type: String, required: true },
+    qualifications: {type: [String],required: true,default: []},
     experience: {   type: Number,  required: true },
     consultationFee: { type: Number, required: true},
     available: {  type: Boolean, default: true},
