@@ -550,7 +550,7 @@ function Home() {
 
                         <div>
                           <h3 className="font-bold text-[#123C43]">
-                            Dr. {doctor.name}
+                           {doctor.name}
                           </h3>
                           <p className="mt-1 text-sm text-[#147D80]">
                             {doctor.specialization}
