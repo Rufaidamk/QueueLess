@@ -3,7 +3,6 @@ import userModel from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 import cloudinary from "../config/cloudinary.js";
 
-
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
@@ -16,13 +15,12 @@ const uploadToCloudinary = (fileBuffer) => {
         } else {
           resolve(result);
         }
-      }
+      },
     );
 
     uploadStream.end(fileBuffer);
   });
 };
-
 
 // ADD DOCTOR
 const addDoctor = async (req, res) => {
@@ -204,7 +202,6 @@ const updateDoctorStatus = async (req, res) => {
 
     doctor.available = currentStatus === "available";
 
-
     await doctor.save();
 
     // Notify connected patients about doctor status change
@@ -219,8 +216,6 @@ const updateDoctorStatus = async (req, res) => {
       message: "Doctor status updated successfully",
       doctor,
     });
-
-
   } catch (error) {
     res.status(500).json({
       message: error.message,
@@ -245,16 +240,14 @@ const getMyDoctorProfile = async (req, res) => {
       message: "Doctor profile fetched successfully",
       doctor,
     });
-
   } catch (error) {
-  console.error("GET DOCTOR PROFILE ERROR:", error);
+    console.error("GET DOCTOR PROFILE ERROR:", error);
 
-  res.status(500).json({
-    message: error.message,
-  });
-}
+    res.status(500).json({
+      message: error.message,
+    });
+  }
 };
-
 
 const updateDoctorProfile = async (req, res) => {
   try {
@@ -267,9 +260,47 @@ const updateDoctorProfile = async (req, res) => {
       hospitalName,
     } = req.body;
 
-    const doctor = await doctorModel.findOne({
-      userId: req.user._id,
-    });
+    const updates = {};
+
+    if (name !== undefined) updates.name = name;
+    if (specialization !== undefined) updates.specialization = specialization;
+
+    if (qualifications !== undefined) {
+      updates.qualifications = Array.isArray(qualifications)
+        ? qualifications
+        : qualifications
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean);
+    }
+
+    if (experience !== undefined) {
+      updates.experience = Number(experience);
+    }
+
+    if (consultationFee !== undefined) {
+      updates.consultationFee = Number(consultationFee);
+    }
+
+    if (hospitalName !== undefined) {
+      updates.hospitalName = hospitalName;
+    }
+
+    // Upload profile picture to Cloudinary
+    if (req.file) {
+      const result = await uploadToCloudinary(req.file.buffer);
+
+      updates.profilePicture = {
+        url: result.secure_url,
+        publicId: result.public_id,
+      };
+    }
+
+    const doctor = await doctorModel.findOneAndUpdate(
+      { userId: req.user._id },
+      { $set: updates },
+      { new: true, runValidators: true },
+    );
 
     if (!doctor) {
       return res.status(404).json({
@@ -277,48 +308,9 @@ const updateDoctorProfile = async (req, res) => {
       });
     }
 
-    // Update text fields
+    // Keep User name synchronised
     if (name !== undefined) {
-      doctor.name = name;
-    }
-
-    if (specialization !== undefined) {
-      doctor.specialization = specialization;
-    }
-    if (qualifications !== undefined) {
-       doctor.qualifications = qualifications;
-    }
-
-    if (experience !== undefined) {
-      doctor.experience = experience;
-    }
-
-    if (consultationFee !== undefined) {
-      doctor.consultationFee = consultationFee;
-    }
-
-    if (hospitalName !== undefined) {
-      doctor.hospitalName = hospitalName;
-    }
-
-    // Upload profile picture if provided
-    if (req.file) {
-      const result = await uploadToCloudinary(req.file.buffer);
-
-      doctor.profilePicture = {
-        url: result.secure_url,
-        publicId: result.public_id,
-      };
-    }
-
-    await doctor.save();
-
-    // Keep User name synchronised with Doctor name
-    if (name !== undefined) {
-      await userModel.findByIdAndUpdate(
-        req.user._id,
-        { name }
-      );
+      await userModel.findByIdAndUpdate(req.user._id, { name });
     }
 
     res.status(200).json({
@@ -341,5 +333,5 @@ export {
   getDoctorById,
   getMyDoctorProfile,
   updateDoctorStatus,
-  updateDoctorProfile
+  updateDoctorProfile,
 };
