@@ -1,7 +1,28 @@
+
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Activity,
+  CalendarDays,
+  Clock3,
+  Stethoscope,
+  Users,
+  LogOut,
+  ArrowRight,
+  RefreshCw,
+  MapPin,
+  IndianRupee,
+  CheckCircle2,
+  XCircle,
+  HeartPulse,
+  LayoutDashboard,
+  CalendarCheck,
+  Search,
+  UserRound,
+} from "lucide-react";
+
 import API from "../services/api";
 import socket from "../services/socket";
-import { useNavigate } from "react-router-dom";
 
 function PatientDashboard() {
   const [doctors, setDoctors] = useState([]);
@@ -10,6 +31,9 @@ function PatientDashboard() {
   const [doctorSelections, setDoctorSelections] = useState({});
 
   const navigate = useNavigate();
+
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -19,7 +43,7 @@ function PatientDashboard() {
   const fetchDoctors = async () => {
     try {
       const response = await API.get("/doctor/all");
-      setDoctors(response.data.doctors);
+      setDoctors(response.data.doctors || []);
     } catch (error) {
       console.log(error);
     }
@@ -28,31 +52,38 @@ function PatientDashboard() {
   const fetchAppointments = async () => {
     try {
       const response = await API.get("/appointment/my");
-      const updatedAppointments = response.data.appointments;
+      const updatedAppointments = response.data.appointments || [];
 
       setAppointments(updatedAppointments);
 
       const bookedAppointments = updatedAppointments.filter(
-        (appointment) => appointment.status === "booked",
+        (appointment) => appointment.status === "booked"
       );
 
       const queueResponses = await Promise.all(
         bookedAppointments.map(async (appointment) => {
-          const queueResponse = await API.get(
-            `/appointment/queue/${appointment._id}`,
-          );
+          try {
+            const queueResponse = await API.get(
+              `/appointment/queue/${appointment._id}`
+            );
 
-          return {
-            appointmentId: appointment._id,
-            queueData: queueResponse.data,
-          };
-        }),
+            return {
+              appointmentId: appointment._id,
+              queueData: queueResponse.data,
+            };
+          } catch (error) {
+            console.log(error);
+            return null;
+          }
+        })
       );
 
       const updatedQueueDetails = {};
 
-      queueResponses.forEach(({ appointmentId, queueData }) => {
-        updatedQueueDetails[appointmentId] = queueData;
+      queueResponses.forEach((item) => {
+        if (item) {
+          updatedQueueDetails[item.appointmentId] = item.queueData;
+        }
       });
 
       setQueueDetails(updatedQueueDetails);
@@ -70,7 +101,7 @@ function PatientDashboard() {
     }
 
     const appointmentDateTime = new Date(
-      `${selection.date}T${selection.time}:00`,
+      `${selection.date}T${selection.time}:00`
     ).toISOString();
 
     try {
@@ -94,7 +125,7 @@ function PatientDashboard() {
 
   const handleCancelAppointment = async (appointmentId) => {
     const confirmCancel = window.confirm(
-      "Are you sure you want to cancel this appointment?",
+      "Are you sure you want to cancel this appointment?"
     );
 
     if (!confirmCancel) return;
@@ -113,7 +144,9 @@ function PatientDashboard() {
 
   const fetchQueuePosition = async (appointmentId) => {
     try {
-      const response = await API.get(`/appointment/queue/${appointmentId}`);
+      const response = await API.get(
+        `/appointment/queue/${appointmentId}`
+      );
 
       setQueueDetails((prev) => ({
         ...prev,
@@ -148,115 +181,273 @@ function PatientDashboard() {
     };
   }, []);
 
-  const user = JSON.parse(localStorage.getItem("user"));
   const activeAppointment = appointments.find(
-    (appointment) => appointment.status === "booked",
+    (appointment) => appointment.status === "booked"
   );
 
   const activeQueue = activeAppointment
     ? queueDetails[activeAppointment._id]
     : null;
 
+  const bookedCount = appointments.filter(
+    (appointment) => appointment.status === "booked"
+  ).length;
+
+  const completedCount = appointments.filter(
+    (appointment) => appointment.status === "completed"
+  ).length;
+
+  const getStatusStyle = (status) => {
+    switch (status || "available") {
+      case "available":
+        return "bg-[#E5F5F2] text-[#147D80]";
+      case "emergency":
+        return "bg-red-50 text-red-600";
+      case "on_break":
+        return "bg-amber-50 text-amber-700";
+      case "unavailable":
+        return "bg-gray-100 text-gray-600";
+      default:
+        return "bg-orange-50 text-orange-700";
+    }
+  };
+
+  const getAppointmentStatusStyle = (status) => {
+    if (status === "booked") {
+      return "bg-[#E5F5F2] text-[#147D80]";
+    }
+
+    if (status === "completed") {
+      return "bg-blue-50 text-blue-700";
+    }
+
+    return "bg-red-50 text-red-600";
+  };
+
+  const timeSlots = [
+    "09:00",
+    "09:30",
+    "10:00",
+    "10:30",
+    "11:00",
+    "11:30",
+    "12:00",
+    "12:30",
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F4F7FC]">
-      {/* Top Navbar */}
-      <header className="bg-[#101D50] text-white px-6 md:px-10 py-5 flex justify-between items-center shadow-lg">
-        <h1 className="text-2xl font-bold">
-          Queue<span className="text-[#20C5CE]">Less</span>
-        </h1>
-
-        <div className="flex items-center gap-4">
-          <span className="hidden sm:block text-sm text-blue-100">
-            Welcome, {user.name}
-          </span>
-
+    <div className="min-h-screen bg-[#F2FAF9] text-[#123C43]">
+      {/* Header */}
+      <header className="sticky top-0 z-40 border-b border-[#DCEAE7] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-5 py-4 md:px-8">
           <button
-            onClick={handleLogout}
-            className="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg text-sm"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="text-2xl font-extrabold tracking-tight"
           >
-            Logout
+            <span className="text-black">Queue</span>
+            <span className="text-[#147D80]">Less</span>
+            <span className="text-[#20A5A1]">.</span>
           </button>
+
+          <nav className="hidden items-center gap-8 text-sm font-medium text-[#527477] md:flex">
+            <a href="#overview" className="transition hover:text-[#147D80]">
+              Overview
+            </a>
+            <a href="#doctors" className="transition hover:text-[#147D80]">
+              Find Doctors
+            </a>
+            <a href="#appointments" className="transition hover:text-[#147D80]">
+              My Appointments
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-semibold text-[#123C43]">
+                {user?.name || "Patient"}
+              </p>
+              <p className="text-xs text-[#789194]">Patient account</p>
+            </div>
+
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E5F5F2] font-bold text-[#147D80]">
+              {user?.name?.charAt(0)?.toUpperCase() || "P"}
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 rounded-xl border border-[#DCEAE7] px-3 py-2 text-sm font-semibold text-[#527477] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              <LogOut size={16} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10">
-        {/* Page Heading */}
-        <div className="mb-8">
-          <p className="text-sm text-gray-500"></p>
+      <main
+        id="overview"
+        className="mx-auto max-w-[1500px] px-5 py-8 md:px-8 md:py-10"
+      >
+        {/* Welcome */}
+        <section className="mb-9 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div>
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#147D80]">
+              <LayoutDashboard size={17} />
+              PATIENT DASHBOARD
+            </div>
 
-          <h2 className="text-3xl font-bold text-[#101D50] mt-2">
-            Good to see you, {user.name}!
-          </h2>
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#123C43] md:text-4xl">
+              Welcome back, {user?.name?.split(" ")[0] || "there"}.
+            </h1>
 
-          <p className="text-gray-500 mt-2">
-            Book appointments and keep track of your queue.
-          </p>
-        </div>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[#789194] md:text-base">
+              Your healthcare journey, appointments and queue updates — all in
+              one place.
+            </p>
+          </div>
 
-        {/* Active Token Card */}
+          <button
+            onClick={() =>
+              document
+                .getElementById("doctors")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+            className="flex w-fit items-center gap-2 rounded-xl bg-[#147D80] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#123C43]"
+          >
+            Find a Doctor
+            <ArrowRight size={17} />
+          </button>
+        </section>
+
+        {/* Statistics */}
+        <section className="mb-9 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="flex items-center gap-4 rounded-2xl border border-[#DCEAE7] bg-white p-5 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E5F5F2] text-[#147D80]">
+              <CalendarCheck size={23} />
+            </div>
+            <div>
+              <p className="text-sm text-[#789194]">Total appointments</p>
+              <p className="mt-1 text-2xl font-bold text-[#123C43]">
+                {appointments.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-[#DCEAE7] bg-white p-5 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E5F5F2] text-[#147D80]">
+              <Clock3 size={23} />
+            </div>
+            <div>
+              <p className="text-sm text-[#789194]">Active appointments</p>
+              <p className="mt-1 text-2xl font-bold text-[#123C43]">
+                {bookedCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-[#DCEAE7] bg-white p-5 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E5F5F2] text-[#147D80]">
+              <CheckCircle2 size={23} />
+            </div>
+            <div>
+              <p className="text-sm text-[#789194]">Completed visits</p>
+              <p className="mt-1 text-2xl font-bold text-[#123C43]">
+                {completedCount}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Active Appointment */}
         {activeAppointment && (
           <section className="mb-12">
-            <div className="bg-gradient-to-br from-[#101D50] to-[#253B7A] rounded-3xl p-7 md:p-10 text-white shadow-xl">
-              <div className="flex flex-col md:flex-row justify-between gap-8">
-                <div className="flex-1">
-                  <p className="text-cyan-300 text-sm font-semibold uppercase tracking-wider">
-                    Your active appointment
+            <div className="mb-5 flex items-center gap-2">
+              <Activity size={20} className="text-[#147D80]" />
+              <h2 className="text-xl font-bold text-[#123C43]">
+                Your active appointment
+              </h2>
+              <span className="rounded-full bg-[#E5F5F2] px-3 py-1 text-xs font-semibold text-[#147D80]">
+                LIVE
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-3xl bg-[#123C43] shadow-lg">
+              <div className="grid grid-cols-1 md:grid-cols-[1.4fr_0.8fr]">
+                <div className="p-7 md:p-9">
+                  <p className="text-sm font-semibold uppercase tracking-widest text-[#8DD8CE]">
+                    Appointment details
                   </p>
 
-                  <h3 className="text-2xl font-bold mt-3">
-                    {activeAppointment.doctorId?.name}
+                  <h3 className="mt-3 text-2xl font-bold text-white">
+                    {activeAppointment.doctorId?.name || "Doctor"}
                   </h3>
 
-                  <p className="text-blue-200 mt-1">
+                  <p className="mt-1 text-sm text-[#B8D5D2]">
                     {activeAppointment.doctorId?.specialization}
                   </p>
 
                   <div className="mt-8">
-                    <p className="text-sm text-blue-200 uppercase tracking-wider">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#B8D5D2]">
                       Your token number
                     </p>
-
-                    <div className="text-7xl md:text-8xl font-extrabold mt-2">
-                      <span className="text-[#20C5CE]">#</span>
-                      <span className="text-white">
-                        {activeAppointment.tokenNumber}
-                      </span>
-                    </div>
+                    <p className="mt-1 text-7xl font-extrabold tracking-tight text-white md:text-8xl">
+                      <span className="text-[#20A5A1]">#</span>
+                      {activeAppointment.tokenNumber}
+                    </p>
                   </div>
 
-                  <p className="text-blue-100 mt-5">
-                    Appointment date:{" "}
+                  <div className="mt-7 flex flex-wrap items-center gap-2 text-sm text-[#D5E8E5]">
+                    <CalendarDays size={17} className="text-[#8DD8CE]" />
                     {new Date(
-                      activeAppointment.appointmentDate,
-                    ).toLocaleDateString()}
-                  </p>
+                      activeAppointment.appointmentDate
+                    ).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                    <span className="mx-1 text-[#789194]">|</span>
+                    <Clock3 size={16} className="text-[#8DD8CE]" />
+                    {new Date(
+                      activeAppointment.appointmentDate
+                    ).toLocaleTimeString("en-IN", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </div>
                 </div>
 
-                {/* Queue Circle */}
-                <div className="flex flex-col items-center justify-center">
-                  <div className="w-36 h-36 rounded-full border-[10px] border-[#20C5CE] flex flex-col items-center justify-center shadow-[0_0_25px_rgba(32,197,206,0.25)]">
-                    <span className="text-4xl font-bold">
-                      {activeQueue?.patientsAhead ?? "—"}
-                    </span>
-
-                    <span className="text-xs text-blue-200">Ahead of you</span>
-                  </div>
-
-                  <p className="mt-4 text-sm text-blue-200">
-                    Live queue position
+                <div className="flex flex-col items-center justify-center border-t border-white/10 bg-white/5 p-7 md:border-l md:border-t-0">
+                  <p className="text-sm font-medium text-[#B8D5D2]">
+                    Patients ahead of you
                   </p>
 
-                  {activeQueue && (
-                    <p className="text-[#20C5CE] font-semibold mt-2">
-                      Estimated wait: {activeQueue.estimatedWaitingTime} min
-                    </p>
-                  )}
+                  <div className="mt-4 flex h-36 w-36 flex-col items-center justify-center rounded-full border-[8px] border-[#20A5A1]">
+                    <span className="text-5xl font-extrabold text-white">
+                      {activeQueue?.patientsAhead ?? "—"}
+                    </span>
+                    <span className="mt-1 text-xs text-[#B8D5D2]">
+                      Patients
+                    </span>
+                  </div>
+
+                  <p className="mt-5 text-sm text-[#B8D5D2]">
+                    Estimated waiting time
+                  </p>
+
+                  <p className="mt-1 text-2xl font-bold text-[#8DD8CE]">
+                    {activeQueue
+                      ? `${activeQueue.estimatedWaitingTime} min`
+                      : "Updating..."}
+                  </p>
 
                   <button
-                    onClick={() => fetchQueuePosition(activeAppointment._id)}
-                    className="mt-5 bg-[#20C5CE] hover:bg-cyan-300 text-[#101D50] font-bold px-6 py-3 rounded-xl"
+                    onClick={() =>
+                      fetchQueuePosition(activeAppointment._id)
+                    }
+                    className="mt-5 flex items-center gap-2 rounded-xl bg-[#20A5A1] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#8DD8CE] hover:text-[#123C43]"
                   >
-                    Refresh Queue
+                    <RefreshCw size={16} />
+                    Refresh queue
                   </button>
                 </div>
               </div>
@@ -264,257 +455,373 @@ function PatientDashboard() {
           </section>
         )}
 
-        {/* Doctors Section */}
-        <section id="doctors" className="mb-14">
-          <div className="mb-7">
-            <h2 className="text-2xl font-bold text-[#101D50]">
-              Find Your Doctor
-            </h2>
+        {/* Find Doctors */}
+        <section id="doctors" className="mb-14 scroll-mt-24">
+          <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#147D80]">
+                <Stethoscope size={18} />
+                OUR MEDICAL TEAM
+              </div>
 
-            <p className="text-gray-500 mt-1">
-              Check doctor status and book your appointment.
+              <h2 className="text-2xl font-bold text-[#123C43] md:text-3xl">
+                Find your doctor
+              </h2>
+
+              <p className="mt-2 text-sm text-[#789194]">
+                Choose a doctor, select your preferred time and book a visit.
+              </p>
+            </div>
+
+            <p className="text-sm font-medium text-[#789194]">
+              {doctors.length} doctors available in the directory
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {doctors.map((doctor) => (
-              <div
-                key={doctor._id}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg transition p-6"
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="text-xl font-bold text-[#101D50]">
-                      Dr. {doctor.name}
-                    </h3>
+          {doctors.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
+              <Stethoscope
+                size={35}
+                className="mx-auto text-[#147D80]"
+              />
+              <p className="mt-4 font-semibold text-[#123C43]">
+                No doctors found
+              </p>
+              <p className="mt-1 text-sm text-[#789194]">
+                Please check again later.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {doctors.map((doctor) => {
+                const status = doctor.currentStatus || "available";
+                const isAvailable = status === "available";
+                const selectedDate =
+                  doctorSelections[doctor._id]?.date || "";
+                const selectedTime =
+                  doctorSelections[doctor._id]?.time || "";
 
-                    <p className="text-[#159CA8] font-medium mt-1">
-                      {doctor.specialization}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`text-xs font-bold px-3 py-2 rounded-full ${
-                      (doctor.currentStatus || "available") === "available"
-                        ? "bg-teal-100 text-teal-700"
-                        : doctor.currentStatus === "emergency"
-                          ? "bg-red-100 text-red-700"
-                          : doctor.currentStatus === "on_break"
-                            ? "bg-yellow-100 text-yellow-700"
-                            : "bg-orange-100 text-orange-700"
-                    }`}
+                return (
+                  <article
+                    key={doctor._id}
+                    className="overflow-hidden rounded-2xl border border-[#DCEAE7] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
                   >
-                    {(doctor.currentStatus || "available")
-                      .replaceAll("_", " ")
-                      .toUpperCase()}
-                  </span>
-                </div>
+                    <div className="p-6">
+                      <div className="flex items-start gap-4">
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#E5F5F2] text-[#147D80]">
+                          {doctor.profilePicture?.url ? (
+                            <img
+                              src={doctor.profilePicture.url}
+                              alt={doctor.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <UserRound size={30} />
+                          )}
+                        </div>
 
-                <div className="mt-5 space-y-3 text-sm text-gray-600">
-                  <p>
-                    Consultation Fee:{" "}
-                    <span className="font-semibold text-[#101D50]">
-                      ₹{doctor.consultationFee}
-                    </span>
-                  </p>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-lg font-bold text-[#123C43]">
+                            {doctor.name}
+                          </h3>
+                          <p className="mt-1 text-sm font-medium text-[#147D80]">
+                            {doctor.specialization}
+                          </p>
+                        </div>
+                      </div>
 
-                  {doctor.statusMessage && (
-                    <div className="bg-blue-50 text-blue-900 p-3 rounded-lg">
-                      {doctor.statusMessage}
-                    </div>
-                  )}
+                      <div className="mt-5 flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold ${getStatusStyle(
+                            status
+                          )}`}
+                        >
+                          {status.replaceAll("_", " ").toUpperCase()}
+                        </span>
 
-                  {doctor.expectedReturnTime && (
-                    <p>
-                      Expected return:{" "}
-                      {new Date(doctor.expectedReturnTime).toLocaleString()}
-                    </p>
-                  )}
-                </div>
+                        <div className="flex items-center gap-1 text-sm font-semibold text-[#123C43]">
+                          <IndianRupee size={15} />
+                          {doctor.consultationFee}
+                        </div>
+                      </div>
 
-                <div className="border-t mt-5 pt-5">
-                  <label className="text-sm font-semibold text-[#101D50]">
-                    Choose appointment date
-                  </label>
+                      {doctor.statusMessage && (
+                        <div className="mt-4 rounded-xl border border-[#DCEAE7] bg-[#F2FAF9] p-3 text-sm leading-5 text-[#527477]">
+                          {doctor.statusMessage}
+                        </div>
+                      )}
 
-                  <input
-                    type="date"
-                    value={doctorSelections[doctor._id]?.date || ""}
-                    min={new Date().toLocaleDateString("en-CA")}
-                    onChange={(e) =>
-                      setDoctorSelections((prev) => ({
-                        ...prev,
-                        [doctor._id]: {
-                          ...prev[doctor._id],
-                          date: e.target.value,
-                          time: "",
-                        },
-                      }))
-                    }
-                    className="w-full border border-gray-200 p-3 rounded-lg mt-2 outline-none focus:ring-2 focus:ring-[#20C5CE]"
-                  />
+                      {doctor.expectedReturnTime && (
+                        <p className="mt-3 flex items-center gap-2 text-xs text-[#789194]">
+                          <Clock3 size={14} />
+                          Expected return:{" "}
+                          {new Date(
+                            doctor.expectedReturnTime
+                          ).toLocaleString("en-IN")}
+                        </p>
+                      )}
 
-                  {doctorSelections[doctor._id]?.date && (
-                    <div className="mt-5">
-                      <p className="text-sm font-semibold text-[#101D50] mb-3">
-                        Available Time Slots
-                      </p>
+                      <div className="mt-6 border-t border-[#E8F0EF] pt-5">
+                        <label className="text-sm font-semibold text-[#123C43]">
+                          Appointment date
+                        </label>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        {[
-                          "09:00",
-                          "09:30",
-                          "10:00",
-                          "10:30",
-                          "11:00",
-                          "11:30",
-                          "12:00",
-                          "12:30",
-                        ].map((time) => (
-                          <button
-                            key={time}
-                            type="button"
-                            onClick={() =>
-                              setDoctorSelections((prev) => ({
-                                ...prev,
-                                [doctor._id]: {
-                                  ...prev[doctor._id],
-                                  time,
-                                },
-                              }))
-                            }
-                            className={`p-2 rounded-lg text-sm font-medium border ${
-                              doctorSelections[doctor._id]?.time === time
-                                ? "bg-[#101D50] text-white border-[#101D50]"
-                                : "bg-white text-[#101D50] border-gray-200 hover:border-[#20C5CE]"
-                            }`}
-                          >
-                            {new Date(
-                              `2000-01-01T${time}:00`,
-                            ).toLocaleTimeString("en-US", {
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </button>
-                        ))}
+                        <input
+                          type="date"
+                          value={selectedDate}
+                          min={new Date().toLocaleDateString("en-CA")}
+                          onChange={(e) =>
+                            setDoctorSelections((prev) => ({
+                              ...prev,
+                              [doctor._id]: {
+                                ...prev[doctor._id],
+                                date: e.target.value,
+                                time: "",
+                              },
+                            }))
+                          }
+                          className="mt-2 w-full rounded-xl border border-[#DCEAE7] bg-white p-3 text-sm text-[#123C43] outline-none transition focus:border-[#147D80] focus:ring-2 focus:ring-[#147D80]/10"
+                        />
+
+                        {selectedDate && (
+                          <div className="mt-5">
+                            <p className="mb-3 text-sm font-semibold text-[#123C43]">
+                              Select a time
+                            </p>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              {timeSlots.map((time) => (
+                                <button
+                                  key={time}
+                                  type="button"
+                                  onClick={() =>
+                                    setDoctorSelections((prev) => ({
+                                      ...prev,
+                                      [doctor._id]: {
+                                        ...prev[doctor._id],
+                                        time,
+                                      },
+                                    }))
+                                  }
+                                  className={`rounded-lg border p-2.5 text-sm font-medium transition ${
+                                    selectedTime === time
+                                      ? "border-[#147D80] bg-[#147D80] text-white"
+                                      : "border-[#DCEAE7] bg-white text-[#527477] hover:border-[#147D80] hover:text-[#147D80]"
+                                  }`}
+                                >
+                                  {new Date(
+                                    `2000-01-01T${time}:00`
+                                  ).toLocaleTimeString("en-IN", {
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  })}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() =>
+                            handleBookAppointment(doctor._id)
+                          }
+                          disabled={!isAvailable}
+                          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#147D80] p-3.5 text-sm font-bold text-white transition hover:bg-[#123C43] disabled:cursor-not-allowed disabled:bg-gray-300"
+                        >
+                          {isAvailable
+                            ? "Book appointment"
+                            : "Currently unavailable"}
+                          {isAvailable && <ArrowRight size={17} />}
+                        </button>
                       </div>
                     </div>
-                  )}
-
-                  <button
-                    onClick={() => handleBookAppointment(doctor._id)}
-                    disabled={
-                      (doctor.currentStatus || "available") !== "available"
-                    }
-                    className="w-full mt-5 bg-[#101D50] hover:bg-[#253B7A] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold p-3 rounded-xl"
-                  >
-                    {(doctor.currentStatus || "available") === "available"
-                      ? "Book Appointment"
-                      : "Currently Unavailable"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* My Appointments */}
-        <section id="appointments">
-          <h2 className="text-2xl font-bold text-[#101D50]">My Appointments</h2>
+        <section id="appointments" className="scroll-mt-24">
+          <div className="mb-6">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#147D80]">
+              <CalendarDays size={18} />
+              YOUR VISITS
+            </div>
 
-          <p className="text-gray-500 mt-1 mb-6">
-            View and manage your appointments.
-          </p>
+            <h2 className="text-2xl font-bold text-[#123C43] md:text-3xl">
+              My appointments
+            </h2>
+
+            <p className="mt-2 text-sm text-[#789194]">
+              Keep track of your upcoming and previous appointments.
+            </p>
+          </div>
 
           {appointments.length === 0 ? (
-            <div className="bg-white rounded-2xl p-10 text-center text-gray-500">
-              You haven't booked any appointments yet.
+            <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
+              <CalendarDays
+                size={36}
+                className="mx-auto text-[#147D80]"
+              />
+              <h3 className="mt-4 font-bold text-[#123C43]">
+                No appointments yet
+              </h3>
+              <p className="mt-2 text-sm text-[#789194]">
+                Your booked appointments will appear here.
+              </p>
+              <button
+                onClick={() =>
+                  document
+                    .getElementById("doctors")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="mt-5 rounded-xl bg-[#147D80] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#123C43]"
+              >
+                Find a doctor
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {appointments.map((appointment) => (
-                <div
+                <article
                   key={appointment._id}
-                  className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"
+                  className="rounded-2xl border border-[#DCEAE7] bg-white p-6 shadow-sm"
                 >
-                  <div className="flex justify-between items-start">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 className="text-lg font-bold text-[#101D50]">
-                        {appointment.doctorId?.name}
+                      <h3 className="text-lg font-bold text-[#123C43]">
+                        {appointment.doctorId?.name || "Doctor"}
                       </h3>
 
-                      <p className="text-sm text-gray-500 mt-1">
-                        {new Date(appointment.appointmentDate).toLocaleString()}
+                      <p className="mt-1 text-sm text-[#789194]">
+                        {appointment.doctorId?.specialization}
                       </p>
                     </div>
 
                     <span
-                      className={`text-xs font-bold px-3 py-2 rounded-full ${
-                        appointment.status === "booked"
-                          ? "bg-teal-100 text-teal-700"
-                          : appointment.status === "completed"
-                            ? "bg-blue-100 text-blue-700"
-                            : "bg-red-100 text-red-700"
-                      }`}
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold ${getAppointmentStatusStyle(
+                        appointment.status
+                      )}`}
                     >
                       {appointment.status.toUpperCase()}
                     </span>
                   </div>
 
-                  <div className="mt-5 bg-[#101D50] rounded-xl p-5 text-white">
-                    <p className="text-xs text-blue-200 uppercase tracking-wider">
-                      Token Number
-                    </p>
+                  <div className="mt-5 flex flex-wrap gap-4 text-sm text-[#527477]">
+                    <span className="flex items-center gap-2">
+                      <CalendarDays size={16} className="text-[#147D80]" />
+                      {new Date(
+                        appointment.appointmentDate
+                      ).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </span>
 
-                    <p className="text-5xl font-extrabold mt-2">
-                      <span className="text-[#20C5CE]">#</span>
-                      {appointment.tokenNumber}
-                    </p>
+                    <span className="flex items-center gap-2">
+                      <Clock3 size={16} className="text-[#147D80]" />
+                      {new Date(
+                        appointment.appointmentDate
+                      ).toLocaleTimeString("en-IN", {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between rounded-xl bg-[#123C43] p-5 text-white">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-[#B8D5D2]">
+                        Token number
+                      </p>
+                      <p className="mt-1 text-4xl font-extrabold">
+                        <span className="text-[#20A5A1]">#</span>
+                        {appointment.tokenNumber}
+                      </p>
+                    </div>
+
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-[#8DD8CE]">
+                      <Stethoscope size={25} />
+                    </div>
                   </div>
 
                   {appointment.status === "booked" && (
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button
-                        onClick={() => fetchQueuePosition(appointment._id)}
-                        className="bg-[#20C5CE] text-[#101D50] font-semibold px-4 py-2 rounded-lg"
+                        onClick={() =>
+                          fetchQueuePosition(appointment._id)
+                        }
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#E5F5F2] px-4 py-3 text-sm font-semibold text-[#147D80] transition hover:bg-[#DCEAE7]"
                       >
-                        Track My Queue
+                        <Activity size={16} />
+                        Track queue
                       </button>
 
                       <button
-                        onClick={() => handleCancelAppointment(appointment._id)}
-                        className="border border-red-200 text-red-600 px-4 py-2 rounded-lg hover:bg-red-50"
+                        onClick={() =>
+                          handleCancelAppointment(appointment._id)
+                        }
+                        className="flex items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
                       >
-                        Cancel Appointment
+                        <XCircle size={16} />
+                        Cancel
                       </button>
                     </div>
                   )}
 
-                  {queueDetails[appointment._id] && (
-                    <div className="mt-5 bg-[#F0FBFC] border border-cyan-100 p-4 rounded-xl">
-                      <p className="font-semibold text-[#101D50] mb-2">
-                        Live Queue Details
-                      </p>
+                  {queueDetails[appointment._id] &&
+                    appointment.status === "booked" && (
+                      <div className="mt-5 rounded-xl border border-[#C6E9E3] bg-[#F2FAF9] p-4">
+                        <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#147D80]">
+                          <Activity size={17} />
+                          Live queue details
+                        </div>
 
-                      <p className="text-sm text-gray-600">
-                        Patients ahead:{" "}
-                        {queueDetails[appointment._id].patientsAhead}
-                      </p>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-xs text-[#789194]">
+                              Patients ahead
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-[#123C43]">
+                              {queueDetails[appointment._id].patientsAhead}
+                            </p>
+                          </div>
 
-                      <p className="text-sm text-gray-600 mt-1">
-                        Estimated waiting time:{" "}
-                        {queueDetails[appointment._id].estimatedWaitingTime}{" "}
-                        minutes
-                      </p>
-                    </div>
-                  )}
-                </div>
+                          <div>
+                            <p className="text-xs text-[#789194]">
+                              Estimated wait
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-[#123C43]">
+                              {queueDetails[appointment._id].estimatedWaitingTime}{" "}
+                              min
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                </article>
               ))}
             </div>
           )}
         </section>
+
+        {/* Footer */}
+        <footer className="mt-16 border-t border-[#DCEAE7] pt-7 text-center">
+          <p className="text-xl font-extrabold tracking-tight">
+            <span className="text-black">Queue</span>
+            <span className="text-[#147D80]">Less</span>
+            <span className="text-[#20A5A1]">.</span>
+          </p>
+          <p className="mt-2 text-xs text-[#789194]">
+            Better care. Less waiting.
+          </p>
+        </footer>
       </main>
     </div>
   );
 }
+
 export default PatientDashboard;
