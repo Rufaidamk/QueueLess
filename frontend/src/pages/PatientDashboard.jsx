@@ -6,19 +6,17 @@ import {
   CalendarDays,
   Clock3,
   Stethoscope,
-  Users,
   LogOut,
   ArrowRight,
   RefreshCw,
-  MapPin,
   IndianRupee,
   CheckCircle2,
   XCircle,
-  HeartPulse,
   LayoutDashboard,
   CalendarCheck,
-  Search,
   UserRound,
+  Filter,
+  Search,
 } from "lucide-react";
 
 import API from "../services/api";
@@ -29,9 +27,15 @@ function PatientDashboard() {
   const [appointments, setAppointments] = useState([]);
   const [queueDetails, setQueueDetails] = useState({});
   const [doctorSelections, setDoctorSelections] = useState({});
+  const [appointmentFilter, setAppointmentFilter] = useState("booked");
+
+  const [doctorSearch, setDoctorSearch] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
+
+  const emptyBooking = { department: "", date: "" };
+  const [quickBooking, setQuickBooking] = useState(emptyBooking);
 
   const navigate = useNavigate();
-
   const user = JSON.parse(localStorage.getItem("user") || "null");
 
   const handleLogout = () => {
@@ -57,14 +61,14 @@ function PatientDashboard() {
       setAppointments(updatedAppointments);
 
       const bookedAppointments = updatedAppointments.filter(
-        (appointment) => appointment.status === "booked"
+        (appointment) => appointment.status === "booked",
       );
 
       const queueResponses = await Promise.all(
         bookedAppointments.map(async (appointment) => {
           try {
             const queueResponse = await API.get(
-              `/appointment/queue/${appointment._id}`
+              `/appointment/queue/${appointment._id}`,
             );
 
             return {
@@ -75,7 +79,7 @@ function PatientDashboard() {
             console.log(error);
             return null;
           }
-        })
+        }),
       );
 
       const updatedQueueDetails = {};
@@ -101,7 +105,7 @@ function PatientDashboard() {
     }
 
     const appointmentDateTime = new Date(
-      `${selection.date}T${selection.time}:00`
+      `${selection.date}T${selection.time}:00`,
     ).toISOString();
 
     try {
@@ -123,9 +127,61 @@ function PatientDashboard() {
     }
   };
 
+  const handleQuickBooking = async (event) => {
+    event.preventDefault();
+
+    const { department, date } = quickBooking;
+
+    const doctor = doctors.find(
+      (item) =>
+        item.specialization === department &&
+        (item.currentStatus || "available") === "available",
+    );
+
+    if (!doctor) {
+      alert("No doctor is available in this department right now");
+      return;
+    }
+
+    const slots = timeSlots
+      .map((time) => new Date(`${date}T${time}:00`))
+      .filter((dateTime) => dateTime > new Date());
+
+    for (const slot of slots) {
+      try {
+        const response = await API.post("/appointment/book", {
+          doctorId: doctor._id,
+          appointmentDate: slot.toISOString(),
+        });
+
+        const time = slot.toLocaleTimeString("en-IN", {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+
+        alert(
+          `${response.data.message || "Appointment booked!"} Time: ${time}`,
+        );
+
+        setQuickBooking(emptyBooking);
+        fetchAppointments();
+        return;
+      } catch (error) {
+        const message = error.response?.data?.message || "Booking failed";
+
+        if (!message.toLowerCase().includes("slot is already booked")) {
+          alert(message);
+          return;
+        }
+      }
+    }
+
+    alert("No time slots left on this date. Please choose another day.");
+  };
+
   const handleCancelAppointment = async (appointmentId) => {
     const confirmCancel = window.confirm(
-      "Are you sure you want to cancel this appointment?"
+      "Are you sure you want to cancel this appointment?",
     );
 
     if (!confirmCancel) return;
@@ -144,9 +200,7 @@ function PatientDashboard() {
 
   const fetchQueuePosition = async (appointmentId) => {
     try {
-      const response = await API.get(
-        `/appointment/queue/${appointmentId}`
-      );
+      const response = await API.get(`/appointment/queue/${appointmentId}`);
 
       setQueueDetails((prev) => ({
         ...prev,
@@ -182,7 +236,7 @@ function PatientDashboard() {
   }, []);
 
   const activeAppointment = appointments.find(
-    (appointment) => appointment.status === "booked"
+    (appointment) => appointment.status === "booked",
   );
 
   const activeQueue = activeAppointment
@@ -190,12 +244,60 @@ function PatientDashboard() {
     : null;
 
   const bookedCount = appointments.filter(
-    (appointment) => appointment.status === "booked"
+    (appointment) => appointment.status === "booked",
   ).length;
 
   const completedCount = appointments.filter(
-    (appointment) => appointment.status === "completed"
+    (appointment) => appointment.status === "completed",
   ).length;
+
+  const pastVisits = appointments
+    .filter((appointment) => appointment.status === "completed")
+    .sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate))
+    .slice(0, 5);
+
+  const filteredAppointments = appointments
+    .filter((appointment) => {
+      if (appointmentFilter === "all") return true;
+      return appointment.status === appointmentFilter;
+    })
+    .sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate));
+
+  const checklist = [
+    "Previous prescriptions",
+    "Recent test reports",
+    "List of medicines you take",
+    "Photo ID",
+  ];
+
+  const departments = [
+    ...new Set(doctors.map((doctor) => doctor.specialization).filter(Boolean)),
+  ];
+
+  // Search and availability filtering
+  const filteredDoctors = doctors.filter((doctor) => {
+    const search = doctorSearch.toLowerCase().trim();
+
+    const matchesSearch =
+      doctor.name?.toLowerCase().includes(search) ||
+      doctor.specialization?.toLowerCase().includes(search);
+
+    const isAvailable = (doctor.currentStatus || "available") === "available";
+
+    const matchesAvailability =
+      availabilityFilter === "all" ||
+      (availabilityFilter === "available" && isAvailable) ||
+      (availabilityFilter === "unavailable" && !isAvailable);
+
+    return matchesSearch && matchesAvailability;
+  });
+
+  const cardStyle = "rounded-[20px] border border-[#D9DCEF] bg-white p-7";
+
+  const headingStyle = "mb-4 text-[22px] font-bold text-[#1F2347]";
+
+  const fieldStyle =
+    "mt-1 block h-11 w-full rounded-[10px] border border-[#8A8FB5] bg-white px-3 text-base text-[#1F2347]";
 
   const getStatusStyle = (status) => {
     switch (status || "available") {
@@ -212,28 +314,25 @@ function PatientDashboard() {
     }
   };
 
-  const getAppointmentStatusStyle = (status) => {
-    if (status === "booked") {
-      return "bg-[#E5F5F2] text-[#147D80]";
-    }
+  const timeSlots = Array.from({ length: 15 }, (_, index) => {
+    const minutes = 9 * 60 + index * 15;
+    const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+    const mm = String(minutes % 60).padStart(2, "0");
+    return `${hh}:${mm}`;
+  });
 
-    if (status === "completed") {
-      return "bg-blue-50 text-blue-700";
-    }
+  const formatAppointmentDate = (date) =>
+    new Date(date).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
 
-    return "bg-red-50 text-red-600";
-  };
-
-  const timeSlots = [
-    "09:00",
-    "09:30",
-    "10:00",
-    "10:30",
-    "11:00",
-    "11:30",
-    "12:00",
-    "12:30",
-  ];
+  const formatAppointmentTime = (date) =>
+    new Date(date).toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
 
   return (
     <div className="min-h-screen bg-[#F2FAF9] text-[#123C43]">
@@ -399,7 +498,7 @@ function PatientDashboard() {
                   <div className="mt-7 flex flex-wrap items-center gap-2 text-sm text-[#D5E8E5]">
                     <CalendarDays size={17} className="text-[#8DD8CE]" />
                     {new Date(
-                      activeAppointment.appointmentDate
+                      activeAppointment.appointmentDate,
                     ).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "long",
@@ -407,12 +506,7 @@ function PatientDashboard() {
                     })}
                     <span className="mx-1 text-[#789194]">|</span>
                     <Clock3 size={16} className="text-[#8DD8CE]" />
-                    {new Date(
-                      activeAppointment.appointmentDate
-                    ).toLocaleTimeString("en-IN", {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatAppointmentTime(activeAppointment.appointmentDate)}
                   </div>
                 </div>
 
@@ -441,9 +535,7 @@ function PatientDashboard() {
                   </p>
 
                   <button
-                    onClick={() =>
-                      fetchQueuePosition(activeAppointment._id)
-                    }
+                    onClick={() => fetchQueuePosition(activeAppointment._id)}
                     className="mt-5 flex items-center gap-2 rounded-xl bg-[#20A5A1] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#8DD8CE] hover:text-[#123C43]"
                   >
                     <RefreshCw size={16} />
@@ -454,6 +546,108 @@ function PatientDashboard() {
             </div>
           </section>
         )}
+
+        {/* Book, Checklist, Past Visits */}
+        <section className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+          <form onSubmit={handleQuickBooking} className={cardStyle}>
+            <h2 className={headingStyle}>Book an appointment</h2>
+
+            <label className="mb-3 block text-base text-[#1F2347]">
+              Department
+              <select
+                required
+                value={quickBooking.department}
+                onChange={(e) =>
+                  setQuickBooking({
+                    ...quickBooking,
+                    department: e.target.value,
+                  })
+                }
+                className={fieldStyle}
+              >
+                <option value="">Select department</option>
+                {departments.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="mb-4 block text-base text-[#1F2347]">
+              Date
+              <input
+                type="date"
+                required
+                min={new Date().toLocaleDateString("en-CA")}
+                value={quickBooking.date}
+                onChange={(e) =>
+                  setQuickBooking({
+                    ...quickBooking,
+                    date: e.target.value,
+                  })
+                }
+                className={fieldStyle}
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="rounded-xl bg-[#1226A8] px-6 py-3 text-base font-bold text-white transition hover:bg-[#0B1874]"
+            >
+              Book token
+            </button>
+          </form>
+
+          <div className={cardStyle}>
+            <h2 className={headingStyle}>Before you go in</h2>
+
+            {checklist.map((item) => (
+              <label
+                key={item}
+                className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base text-[#1F2347]"
+              >
+                <input type="checkbox" className="h-5 w-5 accent-[#1226A8]" />
+                {item}
+              </label>
+            ))}
+          </div>
+
+          <div className={cardStyle}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className={headingStyle + " mb-0"}>Past visits</h2>
+              <CalendarCheck size={20} className="text-[#147D80]" />
+            </div>
+
+            {pastVisits.length === 0 ? (
+              <p className="text-base text-[#565A78]">No past visits yet.</p>
+            ) : (
+              pastVisits.map((visit) => (
+                <div
+                  key={visit._id}
+                  className="mb-3 border-b border-[#E8F0EF] pb-3 last:mb-0 last:border-0 last:pb-0"
+                >
+                  <p className="text-sm font-bold text-[#123C43]">
+                    {new Date(visit.appointmentDate).toLocaleDateString(
+                      "en-GB",
+                      {
+                        day: "2-digit",
+                        month: "short",
+                      },
+                    )}
+                    {" · "}
+                    {visit.doctorId?.specialization ||
+                      visit.doctorId?.name ||
+                      "Visit"}
+                  </p>
+                  <p className="mt-1 text-xs text-[#789194]">
+                    {visit.doctorId?.name || "Doctor"} · Completed
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
 
         {/* Find Doctors */}
         <section id="doctors" className="mb-14 scroll-mt-24">
@@ -474,16 +668,41 @@ function PatientDashboard() {
             </div>
 
             <p className="text-sm font-medium text-[#789194]">
-              {doctors.length} doctors available in the directory
+              {filteredDoctors.length} doctors found
             </p>
+          </div>
+
+          {/* Search and Availability Filter */}
+          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-[1fr_240px]">
+            <div className="relative">
+              <Search
+                size={19}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-[#789194]"
+              />
+
+              <input
+                type="text"
+                placeholder="Search by doctor name or specialization..."
+                value={doctorSearch}
+                onChange={(e) => setDoctorSearch(e.target.value)}
+                className="h-12 w-full rounded-xl border border-[#DCEAE7] bg-white pl-12 pr-4 text-sm text-[#123C43] outline-none transition focus:border-[#147D80] focus:ring-2 focus:ring-[#147D80]/10"
+              />
+            </div>
+
+            <select
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value)}
+              className="h-12 rounded-xl border border-[#DCEAE7] bg-white px-4 text-sm font-semibold text-[#123C43] outline-none transition focus:border-[#147D80]"
+            >
+              <option value="all">All doctors</option>
+              <option value="available">Available</option>
+              <option value="unavailable">Unavailable</option>
+            </select>
           </div>
 
           {doctors.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
-              <Stethoscope
-                size={35}
-                className="mx-auto text-[#147D80]"
-              />
+              <Stethoscope size={35} className="mx-auto text-[#147D80]" />
               <p className="mt-4 font-semibold text-[#123C43]">
                 No doctors found
               </p>
@@ -491,15 +710,23 @@ function PatientDashboard() {
                 Please check again later.
               </p>
             </div>
+          ) : filteredDoctors.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
+              <Stethoscope size={35} className="mx-auto text-[#147D80]" />
+              <p className="mt-4 font-semibold text-[#123C43]">
+                No matching doctors found
+              </p>
+              <p className="mt-1 text-sm text-[#789194]">
+                Try another search or change the availability filter.
+              </p>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {doctors.map((doctor) => {
+              {filteredDoctors.map((doctor) => {
                 const status = doctor.currentStatus || "available";
                 const isAvailable = status === "available";
-                const selectedDate =
-                  doctorSelections[doctor._id]?.date || "";
-                const selectedTime =
-                  doctorSelections[doctor._id]?.time || "";
+                const selectedDate = doctorSelections[doctor._id]?.date || "";
+                const selectedTime = doctorSelections[doctor._id]?.time || "";
 
                 return (
                   <article
@@ -527,13 +754,18 @@ function PatientDashboard() {
                           <p className="mt-1 text-sm font-medium text-[#147D80]">
                             {doctor.specialization}
                           </p>
+                          <p className="mt-1 text-xs font-medium text-[#789194]">
+                            {doctor.qualifications?.length > 0
+                              ? doctor.qualifications.join(", ")
+                              : "Qualification not added"}
+                          </p>
                         </div>
                       </div>
 
                       <div className="mt-5 flex items-center justify-between gap-2">
                         <span
                           className={`rounded-full px-3 py-1.5 text-xs font-bold ${getStatusStyle(
-                            status
+                            status,
                           )}`}
                         >
                           {status.replaceAll("_", " ").toUpperCase()}
@@ -555,9 +787,9 @@ function PatientDashboard() {
                         <p className="mt-3 flex items-center gap-2 text-xs text-[#789194]">
                           <Clock3 size={14} />
                           Expected return:{" "}
-                          {new Date(
-                            doctor.expectedReturnTime
-                          ).toLocaleString("en-IN")}
+                          {new Date(doctor.expectedReturnTime).toLocaleString(
+                            "en-IN",
+                          )}
                         </p>
                       )}
 
@@ -589,7 +821,7 @@ function PatientDashboard() {
                               Select a time
                             </p>
 
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-3 gap-2">
                               {timeSlots.map((time) => (
                                 <button
                                   key={time}
@@ -610,7 +842,7 @@ function PatientDashboard() {
                                   }`}
                                 >
                                   {new Date(
-                                    `2000-01-01T${time}:00`
+                                    `2000-01-01T${time}:00`,
                                   ).toLocaleTimeString("en-IN", {
                                     hour: "numeric",
                                     minute: "2-digit",
@@ -622,9 +854,7 @@ function PatientDashboard() {
                         )}
 
                         <button
-                          onClick={() =>
-                            handleBookAppointment(doctor._id)
-                          }
+                          onClick={() => handleBookAppointment(doctor._id)}
                           disabled={!isAvailable}
                           className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#147D80] p-3.5 text-sm font-bold text-white transition hover:bg-[#123C43] disabled:cursor-not-allowed disabled:bg-gray-300"
                         >
@@ -644,27 +874,41 @@ function PatientDashboard() {
 
         {/* My Appointments */}
         <section id="appointments" className="scroll-mt-24">
-          <div className="mb-6">
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#147D80]">
-              <CalendarDays size={18} />
-              YOUR VISITS
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#147D80]">
+                <CalendarDays size={18} />
+                YOUR VISITS
+              </div>
+
+              <h2 className="text-2xl font-bold text-[#123C43] md:text-3xl">
+                My appointments
+              </h2>
+
+              <p className="mt-2 text-sm text-[#789194]">
+                Keep track of your upcoming and previous appointments.
+              </p>
             </div>
 
-            <h2 className="text-2xl font-bold text-[#123C43] md:text-3xl">
-              My appointments
-            </h2>
+            <div className="flex items-center gap-3">
+              <Filter size={17} className="text-[#527477]" />
 
-            <p className="mt-2 text-sm text-[#789194]">
-              Keep track of your upcoming and previous appointments.
-            </p>
+              <select
+                value={appointmentFilter}
+                onChange={(e) => setAppointmentFilter(e.target.value)}
+                className="min-w-[160px] rounded-xl border border-[#DCEAE7] bg-white px-4 py-3 text-sm font-semibold text-[#123C43] outline-none transition focus:border-[#147D80] focus:ring-2 focus:ring-[#147D80]/10"
+              >
+                <option value="booked">Booked</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="all">All appointments</option>
+              </select>
+            </div>
           </div>
 
           {appointments.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
-              <CalendarDays
-                size={36}
-                className="mx-auto text-[#147D80]"
-              />
+              <CalendarDays size={36} className="mx-auto text-[#147D80]" />
               <h3 className="mt-4 font-bold text-[#123C43]">
                 No appointments yet
               </h3>
@@ -682,78 +926,74 @@ function PatientDashboard() {
                 Find a doctor
               </button>
             </div>
+          ) : filteredAppointments.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C6E9E3] bg-white p-10 text-center">
+              <CalendarCheck size={35} className="mx-auto text-[#147D80]" />
+              <h3 className="mt-4 font-bold text-[#123C43]">
+                No {appointmentFilter} appointments
+              </h3>
+              <p className="mt-2 text-sm text-[#789194]">
+                There are no appointments in this category right now.
+              </p>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              {appointments.map((appointment) => (
-                <article
-                  key={appointment._id}
-                  className="rounded-2xl border border-[#DCEAE7] bg-white p-6 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-bold text-[#123C43]">
-                        {appointment.doctorId?.name || "Doctor"}
-                      </h3>
+            <div className="space-y-4">
+              {filteredAppointments.map((appointment) => {
+                const isBooked = appointment.status === "booked";
+                const isCompleted = appointment.status === "completed";
 
-                      <p className="mt-1 text-sm text-[#789194]">
-                        {appointment.doctorId?.specialization}
-                      </p>
+                return isBooked ? (
+                  <article
+                    key={appointment._id}
+                    className="rounded-2xl border border-[#DCEAE7] bg-white p-6 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg font-bold text-[#123C43]">
+                          {appointment.doctorId?.name || "Doctor"}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-[#789194]">
+                          {appointment.doctorId?.specialization}
+                        </p>
+                      </div>
+
+                      <span className="rounded-full bg-[#E5F5F2] px-3 py-1.5 text-xs font-bold text-[#147D80]">
+                        BOOKED
+                      </span>
                     </div>
 
-                    <span
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold ${getAppointmentStatusStyle(
-                        appointment.status
-                      )}`}
-                    >
-                      {appointment.status.toUpperCase()}
-                    </span>
-                  </div>
+                    <div className="mt-5 flex flex-wrap gap-4 text-sm text-[#527477]">
+                      <span className="flex items-center gap-2">
+                        <CalendarDays size={16} className="text-[#147D80]" />
+                        {formatAppointmentDate(appointment.appointmentDate)}
+                      </span>
 
-                  <div className="mt-5 flex flex-wrap gap-4 text-sm text-[#527477]">
-                    <span className="flex items-center gap-2">
-                      <CalendarDays size={16} className="text-[#147D80]" />
-                      {new Date(
-                        appointment.appointmentDate
-                      ).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </span>
-
-                    <span className="flex items-center gap-2">
-                      <Clock3 size={16} className="text-[#147D80]" />
-                      {new Date(
-                        appointment.appointmentDate
-                      ).toLocaleTimeString("en-IN", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between rounded-xl bg-[#123C43] p-5 text-white">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-[#B8D5D2]">
-                        Token number
-                      </p>
-                      <p className="mt-1 text-4xl font-extrabold">
-                        <span className="text-[#20A5A1]">#</span>
-                        {appointment.tokenNumber}
-                      </p>
+                      <span className="flex items-center gap-2">
+                        <Clock3 size={16} className="text-[#147D80]" />
+                        {formatAppointmentTime(appointment.appointmentDate)}
+                      </span>
                     </div>
 
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-[#8DD8CE]">
-                      <Stethoscope size={25} />
-                    </div>
-                  </div>
+                    <div className="mt-5 flex items-center justify-between rounded-xl bg-[#123C43] p-5 text-white">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-widest text-[#B8D5D2]">
+                          Token number
+                        </p>
+                        <p className="mt-1 text-4xl font-extrabold">
+                          <span className="text-[#20A5A1]">#</span>
+                          {appointment.tokenNumber}
+                        </p>
+                      </div>
 
-                  {appointment.status === "booked" && (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-[#8DD8CE]">
+                        <Stethoscope size={25} />
+                      </div>
+                    </div>
+
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button
-                        onClick={() =>
-                          fetchQueuePosition(appointment._id)
-                        }
+                        onClick={() => fetchQueuePosition(appointment._id)}
                         className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#E5F5F2] px-4 py-3 text-sm font-semibold text-[#147D80] transition hover:bg-[#DCEAE7]"
                       >
                         <Activity size={16} />
@@ -761,19 +1001,15 @@ function PatientDashboard() {
                       </button>
 
                       <button
-                        onClick={() =>
-                          handleCancelAppointment(appointment._id)
-                        }
+                        onClick={() => handleCancelAppointment(appointment._id)}
                         className="flex items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
                       >
                         <XCircle size={16} />
                         Cancel
                       </button>
                     </div>
-                  )}
 
-                  {queueDetails[appointment._id] &&
-                    appointment.status === "booked" && (
+                    {queueDetails[appointment._id] && (
                       <div className="mt-5 rounded-xl border border-[#C6E9E3] bg-[#F2FAF9] p-4">
                         <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#147D80]">
                           <Activity size={17} />
@@ -795,15 +1031,83 @@ function PatientDashboard() {
                               Estimated wait
                             </p>
                             <p className="mt-1 text-xl font-bold text-[#123C43]">
-                              {queueDetails[appointment._id].estimatedWaitingTime}{" "}
+                              {
+                                queueDetails[appointment._id]
+                                  .estimatedWaitingTime
+                              }{" "}
                               min
                             </p>
                           </div>
                         </div>
                       </div>
                     )}
-                </article>
-              ))}
+                  </article>
+                ) : (
+                  <article
+                    key={appointment._id}
+                    className={`flex flex-col justify-between gap-4 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center ${
+                      isCompleted
+                        ? "border-blue-100 bg-white"
+                        : "border-[#E5E9E8] bg-[#F8FAFA]"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-4">
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                          isCompleted
+                            ? "bg-blue-50 text-blue-600"
+                            : "bg-gray-100 text-gray-500"
+                        }`}
+                      >
+                        {isCompleted ? (
+                          <CheckCircle2 size={22} />
+                        ) : (
+                          <XCircle size={22} />
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-bold text-[#123C43]">
+                          {appointment.doctorId?.name || "Doctor"}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-[#789194]">
+                          {appointment.doctorId?.specialization ||
+                            "Appointment"}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#789194]">
+                          <span className="flex items-center gap-1">
+                            <CalendarDays size={13} />
+                            {formatAppointmentDate(appointment.appointmentDate)}
+                          </span>
+
+                          <span className="flex items-center gap-1">
+                            <Clock3 size={13} />
+                            {formatAppointmentTime(appointment.appointmentDate)}
+                          </span>
+
+                          <span>Token #{appointment.tokenNumber}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="sm:shrink-0">
+                      {isCompleted ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                          <CheckCircle2 size={14} />
+                          COMPLETED
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600">
+                          <XCircle size={14} />
+                          CANCELLED
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

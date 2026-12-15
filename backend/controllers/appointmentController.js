@@ -1,7 +1,6 @@
 import appointmentModel from "../models/appointmentModel.js";
 import doctorModel from "../models/doctorModel.js";
 
-
 // BOOK APPOINTMENT
 const bookAppointment = async (req, res) => {
   try {
@@ -40,6 +39,19 @@ const bookAppointment = async (req, res) => {
       });
     }
 
+    // Check duplicate appointment for same doctor and exact time
+    const duplicateAppointment = await appointmentModel.findOne({
+      doctorId,
+      appointmentDate: date,
+      status: { $ne: "cancelled" },
+    });
+
+    if (duplicateAppointment) {
+      return res.status(409).json({
+        message: "This time slot is already booked. Please select another time.",
+      });
+    }
+
     // Find appointments on the same UTC calendar day
     const startOfDay = new Date(date);
     startOfDay.setUTCHours(0, 0, 0, 0);
@@ -47,16 +59,41 @@ const bookAppointment = async (req, res) => {
     const endOfDay = new Date(date);
     endOfDay.setUTCHours(23, 59, 59, 999);
 
-    const existingAppointments = await appointmentModel.countDocuments({
+
+    //  one booking per patient, per doctor, per day
+    const alreadyBooked = await appointmentModel.findOne({
+      patientId: req.user._id,
       doctorId,
-      appointmentDate: {
-        $gte: startOfDay,
-        $lte: endOfDay,
-      },
-      status: { $ne: "cancelled" },
+      appointmentDate: { $gte: startOfDay, $lte: endOfDay },
+      status: "booked",
     });
 
-    const tokenNumber = existingAppointments + 1;
+    if (alreadyBooked) {
+      return res.status(409).json({
+        message: "You already have an appointment with this doctor on this day.",
+      });
+    }
+    
+
+    // const existingAppointments = await appointmentModel.countDocuments({
+    //   doctorId,
+    //   appointmentDate: {
+    //     $gte: startOfDay,
+    //     $lte: endOfDay,
+    //   },
+    //   status: { $ne: "cancelled" },
+    // });
+
+    // const tokenNumber = existingAppointments + 1;
+
+     const lastAppointment = await appointmentModel
+      .findOne({
+        doctorId,
+        appointmentDate: { $gte: startOfDay, $lte: endOfDay },
+      })
+      .sort({ tokenNumber: -1 });
+
+    const tokenNumber = (lastAppointment?.tokenNumber || 0) + 1;
 
     // Create appointment
     const appointment = await appointmentModel.create({
@@ -66,6 +103,7 @@ const bookAppointment = async (req, res) => {
       tokenNumber,
     });
 
+    // Emit live queue update
     const io = req.app.get("io");
 
     io.emit("queueUpdated", {
@@ -77,12 +115,14 @@ const bookAppointment = async (req, res) => {
       message: "Appointment booked successfully",
       appointment,
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // GET PATIENT APPOINTMENTS
 const getMyAppointments = async (req, res) => {
   try {
@@ -95,12 +135,14 @@ const getMyAppointments = async (req, res) => {
       message: "Appointments fetched successfully",
       appointments,
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // CANCEL APPOINTMENT
 const cancelAppointment = async (req, res) => {
   try {
@@ -138,13 +180,13 @@ const cancelAppointment = async (req, res) => {
       appointment,
     });
 
-   
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // GET ALL APPOINTMENTS (ADMIN)
 const getAllAppointments = async (req, res) => {
   try {
@@ -158,12 +200,14 @@ const getAllAppointments = async (req, res) => {
       message: "All appointments fetched successfully",
       appointments,
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // GET DOCTOR APPOINTMENTS
 const getDoctorAppointments = async (req, res) => {
   try {
@@ -186,12 +230,14 @@ const getDoctorAppointments = async (req, res) => {
       message: "Doctor appointments fetched successfully",
       appointments,
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // COMPLETE APPOINTMENT
 const completeAppointment = async (req, res) => {
   try {
@@ -238,12 +284,14 @@ const completeAppointment = async (req, res) => {
       message: "Appointment completed successfully",
       appointment,
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
     });
   }
 };
+
 // GET QUEUE POSITION
 const getQueuePosition = async (req, res) => {
   try {
@@ -291,6 +339,7 @@ const getQueuePosition = async (req, res) => {
       estimatedWaitingTime,
       estimatedWaitingTimeUnit: "minutes",
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,

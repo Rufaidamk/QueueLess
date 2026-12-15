@@ -130,7 +130,7 @@ const getAllDoctors = async (req, res) => {
     const doctors = await doctorModel
       .find()
       .select(
-        "name specialization experience consultationFee hospitalName available currentStatus statusMessage expectedReturnTime statusUpdatedAt",
+        "name specialization qualifications experience consultationFee hospitalName available currentStatus statusMessage expectedReturnTime statusUpdatedAt",
       );
 
     res.status(200).json({
