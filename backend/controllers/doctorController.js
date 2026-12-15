@@ -249,6 +249,7 @@ const getMyDoctorProfile = async (req, res) => {
   }
 };
 
+
 const updateDoctorProfile = async (req, res) => {
   try {
     const {
@@ -258,7 +259,20 @@ const updateDoctorProfile = async (req, res) => {
       experience,
       consultationFee,
       hospitalName,
+      removeProfilePicture,
     } = req.body;
+
+    console.log("REMOVE PROFILE PICTURE:", removeProfilePicture);
+
+    const doctor = await doctorModel.findOne({
+      userId: req.user._id,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor profile not found",
+      });
+    }
 
     const updates = {};
 
@@ -286,7 +300,25 @@ const updateDoctorProfile = async (req, res) => {
       updates.hospitalName = hospitalName;
     }
 
-    // Upload profile picture to Cloudinary
+    // Remove existing profile picture
+    if (removeProfilePicture === "true" || removeProfilePicture === true) {
+      if (doctor.profilePicture?.publicId) {
+        try {
+          await cloudinary.uploader.destroy(
+            doctor.profilePicture.publicId
+          );
+        } catch (cloudinaryError) {
+          console.error("CLOUDINARY DELETE ERROR:", cloudinaryError);
+        }
+      }
+
+      updates.profilePicture = {
+        url: "",
+        publicId: "",
+      };
+    }
+
+    // Upload a new profile picture if selected
     if (req.file) {
       const result = await uploadToCloudinary(req.file.buffer);
 
@@ -296,17 +328,11 @@ const updateDoctorProfile = async (req, res) => {
       };
     }
 
-    const doctor = await doctorModel.findOneAndUpdate(
+    const updatedDoctor = await doctorModel.findOneAndUpdate(
       { userId: req.user._id },
       { $set: updates },
       { new: true, runValidators: true },
     );
-
-    if (!doctor) {
-      return res.status(404).json({
-        message: "Doctor profile not found",
-      });
-    }
 
     // Keep User name synchronised
     if (name !== undefined) {
@@ -315,7 +341,7 @@ const updateDoctorProfile = async (req, res) => {
 
     res.status(200).json({
       message: "Doctor profile updated successfully",
-      doctor,
+      doctor: updatedDoctor,
     });
   } catch (error) {
     console.error("UPDATE DOCTOR PROFILE ERROR:", error);

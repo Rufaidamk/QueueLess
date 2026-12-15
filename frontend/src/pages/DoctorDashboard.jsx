@@ -40,10 +40,13 @@ function DoctorDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [profilePicture, setProfilePicture] = useState(null);
+  const [removeProfilePicture, setRemoveProfilePicture] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [isSavingPicture, setIsSavingPicture] = useState(false);
+  const [showPhotoMenu, setShowPhotoMenu] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -110,11 +113,13 @@ function DoctorDashboard() {
 
     setProfilePicture(null);
     setIsEditingProfile(true);
+    setRemoveProfilePicture(false);
   };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setIsSavingProfile(true);
+    
 
     try {
       const updatedData = {
@@ -133,6 +138,8 @@ function DoctorDashboard() {
         formData.append(key, value);
       });
 
+      formData.append("removeProfilePicture", removeProfilePicture);
+
       if (profilePicture) {
         formData.append("profilePicture", profilePicture);
       }
@@ -141,6 +148,7 @@ function DoctorDashboard() {
 
       setDoctorProfile(response.data.doctor);
       setProfilePicture(null);
+      setRemoveProfilePicture(false);
       setIsEditingProfile(false);
 
       alert("Profile updated successfully!");
@@ -148,6 +156,39 @@ function DoctorDashboard() {
       alert(error.response?.data?.message || "Unable to update profile");
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  // Change or remove the photo straight from the profile card
+  const updatePicture = async ({ file = null, remove = false }) => {
+    setShowPhotoMenu(false);
+    if (remove && !window.confirm("Remove your profile photo?")) return;
+
+    setIsSavingPicture(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("name", doctorProfile?.name || "");
+      formData.append(
+        "qualifications",
+        (doctorProfile?.qualifications || []).join(", "),
+      );
+      formData.append("specialization", doctorProfile?.specialization || "");
+      formData.append("experience", doctorProfile?.experience ?? 0);
+      formData.append("hospitalName", doctorProfile?.hospitalName || "");
+      formData.append("consultationFee", doctorProfile?.consultationFee ?? 0);
+      formData.append("removeProfilePicture", remove);
+
+      if (file) {
+        formData.append("profilePicture", file);
+      }
+
+      const response = await API.patch("/doctor/profile", formData);
+      setDoctorProfile(response.data.doctor);
+    } catch (error) {
+      alert(error.response?.data?.message || "Unable to update photo");
+    } finally {
+      setIsSavingPicture(false);
     }
   };
 
@@ -170,6 +211,37 @@ function DoctorDashboard() {
       fetchAppointments();
     } catch (error) {
       alert(error.response?.data?.message || "Unable to complete appointment");
+    }
+  };
+
+  const handleMissed = async (appointmentId) => {
+    if (!window.confirm("Mark this patient as did not arrive?")) return;
+
+    try {
+      await API.patch("/appointment/missed", { appointmentId });
+      fetchAppointments();
+    } catch (error) {
+      alert(error.response?.data?.message || "Unable to update appointment");
+    }
+  };
+
+  const handleToggleBreak = async () => {
+    const goingOnBreak = currentStatus === "available";
+
+    try {
+      const response = await API.patch("/doctor/status", {
+        currentStatus: goingOnBreak ? "on_break" : "available",
+        statusMessage: goingOnBreak ? "On a short break" : "",
+        expectedReturnTime: null,
+      });
+
+      const doctor = response.data.doctor;
+      setDoctorProfile(doctor);
+      setCurrentStatus(doctor.currentStatus);
+      setStatusMessage(doctor.statusMessage || "");
+      setExpectedReturnTime("");
+    } catch (error) {
+      alert(error.response?.data?.message || "Unable to update status");
     }
   };
 
@@ -250,6 +322,30 @@ function DoctorDashboard() {
         new Date(b.appointmentDate).getTime() -
         new Date(a.appointmentDate).getTime(),
     );
+
+  // Today's queue, in token order
+  const todays = appointments.filter(
+    (item) =>
+      new Date(item.appointmentDate).toDateString() ===
+      new Date().toDateString(),
+  );
+  const [currentPatient, ...upNext] = todays
+    .filter((item) => item.status === "booked")
+    .sort(
+      (a, b) =>
+        a.tokenNumber - b.tokenNumber ||
+        new Date(a.appointmentDate) - new Date(b.appointmentDate),
+    );
+
+  const clinicStats = [
+    [upNext.length, "Waiting"],
+    [todays.filter((item) => item.status === "completed").length, "Seen today"],
+    ["15 min", "Average consultation"],
+    [
+      todays.filter((item) => item.status === "missed").length,
+      "Did not arrive",
+    ],
+  ];
 
   const statusLabels = {
     available: "Available",
@@ -369,7 +465,7 @@ function DoctorDashboard() {
           </div>
 
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold">{displayName}</h3>
+            <h3 className="truncate text-sm font-bold">Dr. {displayName}</h3>
             <p className="mt-1 truncate text-xs text-[#B8D5D2]">
               {doctorProfile?.specialization || "Doctor"}
             </p>
@@ -453,6 +549,127 @@ function DoctorDashboard() {
           {/* OVERVIEW */}
           {activeSection === "overview" && (
             <>
+              {/* Today's clinic */}
+              <section className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h1 className="text-3xl font-bold text-[#1F2347] md:text-4xl">
+                    Today's clinic
+                  </h1>
+                  <button
+                    onClick={handleToggleBreak}
+                    className="rounded-full border-2 border-[#1226A8] bg-white px-6 py-3 text-sm font-bold text-[#1226A8] transition hover:bg-[#EEF0FA]"
+                  >
+                    {currentStatus === "available"
+                      ? "Pause for a break"
+                      : "Resume queue"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {clinicStats.map(([value, label]) => (
+                    <div
+                      key={label}
+                      className="rounded-2xl border border-[#D9DCEF] bg-white p-5 text-[#1F2347]"
+                    >
+                      <p className="text-4xl font-semibold">{value}</p>
+                      <p className="mt-1">{label}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[#1226A8] p-8 text-white">
+                  <div>
+                    <p className="text-[#C9D6FF]">With you now</p>
+                    <p className="text-3xl font-bold md:text-4xl">
+                      {currentPatient
+                        ? `#${currentPatient.tokenNumber} · ${currentPatient.patientId?.name || "Patient"}`
+                        : "No patient waiting"}
+                    </p>
+                    {currentPatient && (
+                      <p className="mt-1 text-[#C9D6FF]">
+                        Booked for{" "}
+                        {new Date(
+                          currentPatient.appointmentDate,
+                        ).toLocaleTimeString("en-IN", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                    )}
+                  </div>
+
+                  {currentPatient && (
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        onClick={() =>
+                          handleCompleteAppointment(currentPatient._id)
+                        }
+                        className="rounded-full bg-[#38BDF8] px-6 py-3 text-sm font-bold text-[#101850]"
+                      >
+                        Complete and call next
+                      </button>
+                      <button
+                        onClick={() => handleMissed(currentPatient._id)}
+                        className="rounded-full border-2 border-white px-6 py-3 text-sm font-bold text-white"
+                      >
+                        Did not arrive
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-3xl border border-[#D9DCEF] bg-white p-6">
+                  <h2 className="mb-3 text-xl font-bold text-[#1F2347]">
+                    Up next
+                  </h2>
+
+                  {upNext.length === 0 ? (
+                    <p className="text-[#565A78]">No one else is waiting.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[520px] text-left text-[#1F2347]">
+                        <thead>
+                          <tr className="border-b border-[#D9DCEF]">
+                            <th className="p-3">Token</th>
+                            <th className="p-3">Patient</th>
+                            <th className="p-3">Time</th>
+                            <th className="p-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {upNext.map((item) => (
+                            <tr
+                              key={item._id}
+                              className="border-b border-[#D9DCEF]"
+                            >
+                              <td className="p-3 font-bold">
+                                #{item.tokenNumber}
+                              </td>
+                              <td className="p-3">
+                                {item.patientId?.name || "Patient"}
+                              </td>
+                              <td className="p-3">
+                                {new Date(
+                                  item.appointmentDate,
+                                ).toLocaleTimeString("en-IN", {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </td>
+                              <td className="p-3">
+                                <span className="rounded-full bg-[#E4E8FB] px-4 py-1 text-sm font-semibold">
+                                  Booked
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
+
               <section>
                 <div className="mb-7">
                   <p className="mb-2 text-sm font-semibold text-[#147D80]">
@@ -913,51 +1130,6 @@ function DoctorDashboard() {
 
               {isEditingProfile ? (
                 <form onSubmit={handleSaveProfile} className="space-y-5">
-                  {/* Picture Upload */}
-                  <div className="rounded-2xl bg-[#F2FAF9] p-5">
-                    <div className="flex flex-wrap items-center gap-5">
-                      <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-[#DCEAE7] text-[#147D80]">
-                        {profilePicture ? (
-                          <img
-                            src={URL.createObjectURL(profilePicture)}
-                            alt="Selected profile"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : doctorProfile?.profilePicture?.url ? (
-                          <img
-                            src={doctorProfile.profilePicture.url}
-                            alt="Doctor profile"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <UserRound size={35} />
-                        )}
-                      </div>
-
-                      <div className="flex-1">
-                        <p className="font-bold text-[#123C43]">
-                          Profile picture
-                        </p>
-                        <p className="mt-1 text-xs text-[#789194]">
-                          Choose an image to update your profile photo.
-                        </p>
-
-                        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#C6E9E3] bg-white px-4 py-2 text-sm font-semibold text-[#147D80] transition hover:bg-[#E5F5F2]">
-                          <Camera size={16} />
-                          Choose image
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                              setProfilePicture(e.target.files?.[0] || null)
-                            }
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div>
                       <label className="mb-2 block text-sm font-semibold text-[#123C43]">
@@ -1057,6 +1229,7 @@ function DoctorDashboard() {
                       onClick={() => {
                         setIsEditingProfile(false);
                         setProfilePicture(null);
+                        setRemoveProfilePicture(false);
                       }}
                       className="flex items-center gap-2 rounded-xl border border-[#DCEAE7] px-6 py-3 text-sm font-semibold text-[#527477] transition hover:bg-[#F2FAF9]"
                     >
@@ -1069,15 +1242,84 @@ function DoctorDashboard() {
                 <>
                   {/* Profile identity */}
                   <div className="mb-8 flex flex-wrap items-center gap-5 rounded-2xl bg-[#F2FAF9] p-5">
-                    <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-[#DCEAE7] text-[#147D80]">
-                      {doctorProfile?.profilePicture?.url ? (
-                        <img
-                          src={doctorProfile.profilePicture.url}
-                          alt="Doctor profile"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <UserRound size={42} />
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setShowPhotoMenu((open) => !open)}
+                        aria-label="Profile photo options"
+                        className="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-[#DCEAE7] text-[#147D80]"
+                      >
+                        {doctorProfile?.profilePicture?.url ? (
+                          <img
+                            src={doctorProfile.profilePicture.url}
+                            alt="Doctor profile"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <UserRound size={42} />
+                        )}
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
+                          <Camera size={24} className="text-white" />
+                        </span>
+                      </button>
+
+                      <span className="pointer-events-none absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#147D80] text-white shadow">
+                        <Camera size={15} />
+                      </span>
+
+                      {showPhotoMenu && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Close menu"
+                            className="fixed inset-0 z-40 cursor-default"
+                            onClick={() => setShowPhotoMenu(false)}
+                          />
+                          <div className="absolute left-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-xl border border-[#DCEAE7] bg-white py-2 shadow-lg">
+                            {doctorProfile?.profilePicture?.url && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  window.open(
+                                    doctorProfile.profilePicture.url,
+                                    "_blank",
+                                  );
+                                  setShowPhotoMenu(false);
+                                }}
+                                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#123C43] hover:bg-[#F2FAF9]"
+                              >
+                                <UserRound size={17} />
+                                View photo
+                              </button>
+                            )}
+
+                            <label className="flex cursor-pointer items-center gap-3 px-4 py-3 text-sm font-medium text-[#123C43] hover:bg-[#F2FAF9]">
+                              <Camera size={17} />
+                              Choose image
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  if (file) updatePicture({ file });
+                                }}
+                              />
+                            </label>
+
+                            {doctorProfile?.profilePicture?.url && (
+                              <button
+                                type="button"
+                                onClick={() => updatePicture({ remove: true })}
+                                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                              >
+                                <X size={17} />
+                                Remove photo
+                              </button>
+                            )}
+                          </div>
+                        </>
                       )}
                     </div>
 
@@ -1091,84 +1333,12 @@ function DoctorDashboard() {
                       <p className="mt-2 text-xs text-[#789194]">
                         {doctorProfile?.hospitalName || "Hospital not added"}
                       </p>
-                    </div>
-                  </div>
 
-                  {/* Profile Details */}
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <UserRound size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Doctor name
+                      {isSavingPicture && (
+                        <p className="mt-3 text-sm text-[#789194]">
+                          Saving photo...
                         </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        Dr. {displayName}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <GraduationCap size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Qualifications
-                        </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        {doctorProfile?.qualifications?.join(", ") ||
-                          "Not added"}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <Stethoscope size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Specialization
-                        </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        {doctorProfile?.specialization || "Not available"}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <BriefcaseMedical size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Experience
-                        </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        {doctorProfile?.experience ?? 0} years
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <Building2 size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Hospital
-                        </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        {doctorProfile?.hospitalName || "Not available"}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E8F0EF] p-5">
-                      <div className="flex items-center gap-2 text-[#147D80]">
-                        <IndianRupee size={18} />
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#789194]">
-                          Consultation fee
-                        </p>
-                      </div>
-                      <p className="mt-3 font-bold text-[#123C43]">
-                        {doctorProfile?.consultationFee != null
-                          ? `₹${doctorProfile.consultationFee}`
-                          : "Not available"}
-                      </p>
+                      )}
                     </div>
                   </div>
                 </>
