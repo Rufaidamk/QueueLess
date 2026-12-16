@@ -25,6 +25,8 @@ import {
   GraduationCap,
   CalendarCheck,
   Settings2,
+  Menu,
+  ChevronLeft,
 } from "lucide-react";
 
 const normalizeDoctorName = (name = "") => {
@@ -43,6 +45,7 @@ function DoctorDashboard() {
   const [removeProfilePicture, setRemoveProfilePicture] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [isSavingPicture, setIsSavingPicture] = useState(false);
@@ -119,7 +122,6 @@ function DoctorDashboard() {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setIsSavingProfile(true);
-    
 
     try {
       const updatedData = {
@@ -437,8 +439,9 @@ function DoctorDashboard() {
   return (
     <div className="min-h-screen bg-[#F2FAF9] text-[#123C43] md:flex">
       {/* Sidebar */}
-      <aside className="flex w-full flex-col bg-[#123C43] text-white md:fixed md:inset-y-0 md:left-0 md:w-64">
-        {/* Brand */}
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-40 md:flex md:w-64 md:flex-col bg-[#123C43] text-white">
         <div className="border-b border-white/10 px-7 py-7">
           <h1 className="text-2xl font-extrabold tracking-tight">
             <span className="text-white">Queue</span>
@@ -450,7 +453,6 @@ function DoctorDashboard() {
           </p>
         </div>
 
-        {/* Doctor Identity */}
         <div className="flex items-center gap-3 border-b border-white/10 p-6">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#20A5A1] text-lg font-bold text-[#123C43]">
             {doctorProfile?.profilePicture?.url ? (
@@ -463,7 +465,6 @@ function DoctorDashboard() {
               user?.name?.charAt(0)?.toUpperCase() || "D"
             )}
           </div>
-
           <div className="min-w-0">
             <h3 className="truncate text-sm font-bold">Dr. {displayName}</h3>
             <p className="mt-1 truncate text-xs text-[#B8D5D2]">
@@ -472,11 +473,9 @@ function DoctorDashboard() {
           </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex flex-1 gap-2 overflow-x-auto p-4 md:flex-col">
+        <nav className="flex flex-1 flex-col gap-2 overflow-y-auto p-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
-
             return (
               <button
                 key={item.id}
@@ -484,7 +483,7 @@ function DoctorDashboard() {
                   setActiveSection(item.id);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition ${
+                className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition ${
                   activeSection === item.id
                     ? "bg-[#20A5A1] text-white shadow-sm"
                     : "text-[#C6E9E3] hover:bg-white/10 hover:text-white"
@@ -497,11 +496,10 @@ function DoctorDashboard() {
           })}
         </nav>
 
-        {/* Sidebar Footer */}
         <div className="border-t border-white/10 p-4">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-200 transition hover:bg-red-500/10 hover:text-white"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-200 hover:bg-red-500/10 hover:text-white"
           >
             <LogOut size={19} />
             Logout
@@ -509,28 +507,130 @@ function DoctorDashboard() {
         </div>
       </aside>
 
-      {/* Main */}
+      {/* Mobile Header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[#DCEAE7] bg-white px-5 py-4 md:hidden">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight">
+            <span className="text-[#123C43]">Queue</span>
+            <span className="text-[#147D80]">Less</span>
+            <span className="text-[#20A5A1]">.</span>
+          </h1>
+          <p className="text-[10px] text-[#789194]">Doctor Dashboard</p>
+        </div>
+
+        <button
+          onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+          aria-label="Toggle navigation menu"
+          aria-expanded={isMobileMenuOpen}
+          className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E5F5F2] text-[#147D80]"
+        >
+          {isMobileMenuOpen ? <X size={23} /> : <Menu size={23} />}
+        </button>
+      </header>
+
+      {/* Mobile Navigation Drawer */}
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            aria-label="Close navigation"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="absolute inset-0 bg-black/40"
+          />
+
+          <aside className="absolute right-0 top-0 flex h-full w-[82%] max-w-xs flex-col bg-[#123C43] text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-6 py-5">
+              <div>
+                <h2 className="text-xl font-extrabold">
+                  <span>Queue</span>
+                  <span className="text-[#8DD8CE]">Less</span>
+                  <span className="text-[#20A5A1]">.</span>
+                </h2>
+                <p className="mt-1 text-xs text-[#B8D5D2]">Navigation</p>
+              </div>
+              <button
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="rounded-lg p-2 text-[#B8D5D2] hover:bg-white/10"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 border-b border-white/10 p-6">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#20A5A1] text-lg font-bold text-[#123C43]">
+                {doctorProfile?.profilePicture?.url ? (
+                  <img
+                    src={doctorProfile.profilePicture.url}
+                    alt="Doctor profile"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  user?.name?.charAt(0)?.toUpperCase() || "D"
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">Dr. {displayName}</p>
+                <p className="truncate text-xs text-[#B8D5D2]">
+                  {doctorProfile?.specialization || "Doctor"}
+                </p>
+              </div>
+            </div>
+
+            <nav className="flex-1 space-y-2 overflow-y-auto p-4">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      setIsMobileMenuOpen(false);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition ${
+                      activeSection === item.id
+                        ? "bg-[#20A5A1] text-white"
+                        : "text-[#C6E9E3] hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon size={19} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="border-t border-white/10 p-4">
+              <button
+                onClick={handleLogout}
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-200 hover:bg-red-500/10"
+              >
+                <LogOut size={19} />
+                Logout
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
       <main className="min-w-0 flex-1 md:ml-64">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#DCEAE7] bg-white/95 px-5 py-5 backdrop-blur-md md:px-10">
+        {/* Main Topbar */}
+        <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-[#DCEAE7] bg-white/95 px-5 py-5 backdrop-blur-md md:flex md:px-10">
           <div>
             <h2 className="text-xl font-bold text-[#123C43]">
               {menuItems.find((item) => item.id === activeSection)?.label}
             </h2>
-            <p className="mt-1 text-xs text-[#789194] md:text-sm">
+            <p className="mt-1 text-sm text-[#789194]">
               Manage your practice and patient appointments
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <span
-              className={`rounded-full px-3 py-2 text-xs font-bold ${getStatusStyle(
-                currentStatus,
-              )}`}
+              className={`rounded-full px-3 py-2 text-xs font-bold ${getStatusStyle(currentStatus)}`}
             >
               {statusLabels[currentStatus] || currentStatus}
             </span>
-
             <div className="hidden h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#E5F5F2] font-bold text-[#147D80] sm:flex">
               {doctorProfile?.profilePicture?.url ? (
                 <img

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
@@ -163,12 +162,7 @@ const AdminDashboard = () => {
 
   // SEARCH HELPERS
   const getDoctorText = (doctor) =>
-    [
-      doctor.name,
-      doctor.email,
-      doctor.specialization,
-      doctor.hospitalName,
-    ]
+    [doctor.name, doctor.email, doctor.specialization, doctor.hospitalName]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -189,13 +183,13 @@ const AdminDashboard = () => {
   // GLOBAL SEARCH RESULTS
   const globalDoctorResults = globalSearchTerm
     ? doctors.filter((doctor) =>
-        getDoctorText(doctor).includes(globalSearchTerm)
+        getDoctorText(doctor).includes(globalSearchTerm),
       )
     : [];
 
   const globalAppointmentResults = globalSearchTerm
     ? appointments.filter((appointment) =>
-        getAppointmentText(appointment).includes(globalSearchTerm)
+        getAppointmentText(appointment).includes(globalSearchTerm),
       )
     : [];
 
@@ -221,27 +215,23 @@ const AdminDashboard = () => {
         appointmentText.includes(globalSearchTerm);
 
       const matchesStatus =
-        appointmentFilter === "all" ||
-        appointment.status === appointmentFilter;
+        appointmentFilter === "all" || appointment.status === appointmentFilter;
 
       return matchesSearch && matchesStatus;
     })
-    .sort(
-      (a, b) =>
-        new Date(b.appointmentDate) - new Date(a.appointmentDate)
-    );
+    .sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate));
 
   // STATISTICS
   const bookedCount = appointments.filter(
-    (item) => item.status === "booked"
+    (item) => item.status === "booked",
   ).length;
 
   const completedCount = appointments.filter(
-    (item) => item.status === "completed"
+    (item) => item.status === "completed",
   ).length;
 
   const cancelledCount = appointments.filter(
-    (item) => item.status === "cancelled"
+    (item) => item.status === "cancelled",
   ).length;
 
   const today = new Date().toDateString();
@@ -249,14 +239,14 @@ const AdminDashboard = () => {
   const todayAppointments = appointments.filter(
     (item) =>
       item.appointmentDate &&
-      new Date(item.appointmentDate).toDateString() === today
+      new Date(item.appointmentDate).toDateString() === today,
   ).length;
 
   const todayBooked = appointments.filter(
     (item) =>
       item.status === "booked" &&
       item.appointmentDate &&
-      new Date(item.appointmentDate).toDateString() === today
+      new Date(item.appointmentDate).toDateString() === today,
   ).length;
 
   // APPOINTMENT STATUS STYLE
@@ -289,12 +279,8 @@ const AdminDashboard = () => {
   const recentActivity = [...appointments]
     .sort(
       (a, b) =>
-        new Date(
-          b.updatedAt || b.createdAt || b.appointmentDate
-        ) -
-        new Date(
-          a.updatedAt || a.createdAt || a.appointmentDate
-        )
+        new Date(b.updatedAt || b.createdAt || b.appointmentDate) -
+        new Date(a.updatedAt || a.createdAt || a.appointmentDate),
     )
     .slice(0, 6);
 
@@ -315,8 +301,7 @@ const AdminDashboard = () => {
       "Status",
     ];
 
-    const escapeCSV = (value) =>
-      `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const escapeCSV = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
     const rows = appointments.map((appointment) => [
       appointment.patientId?.name || "Unknown patient",
@@ -391,7 +376,6 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-[#F2FAF9] text-[#123C43]">
-
       {/* HEADER */}
       <header className="sticky top-0 z-40 border-b border-[#DCEAE7] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between px-5 py-4 md:px-10">
@@ -451,10 +435,57 @@ const AdminDashboard = () => {
               );
             })}
           </nav>
+        </div>
+      </header>
 
-          {/* MOBILE NAVIGATION */}
-          {mobileMenuOpen && (
-            <nav className="grid grid-cols-2 gap-2 border-t border-[#EDF3F2] bg-white px-5 py-4 lg:hidden">
+      {/* MOBILE NAVIGATION DRAWER */}
+      {mobileMenuOpen && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          />
+
+          {/* Drawer */}
+          <aside className="fixed right-0 top-0 z-50 flex h-full w-72 max-w-[85vw] flex-col bg-[#123C43] text-white shadow-2xl lg:hidden">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+              <div>
+                <h2 className="text-xl font-extrabold">
+                  <span className="text-white">Queue</span>
+                  <span className="text-[#20A5A1]">Less.</span>
+                </h2>
+                <p className="mt-1 text-xs text-white/60">
+                  Hospital Administration
+                </p>
+              </div>
+
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10"
+                aria-label="Close navigation"
+              >
+                <X size={21} />
+              </button>
+            </div>
+
+            {/* Administrator Info */}
+            <div className="border-b border-white/10 px-5 py-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#147D80]">
+                  <ShieldCheck size={22} />
+                </div>
+
+                <div>
+                  <p className="text-sm font-bold">Administrator</p>
+                  <p className="mt-1 text-xs text-white/60">Manage QueueLess</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Navigation Links */}
+            <nav className="flex-1 space-y-2 overflow-y-auto px-4 py-5">
               {navItems.map((item) => {
                 const Icon = item.icon;
 
@@ -462,20 +493,29 @@ const AdminDashboard = () => {
                   <button
                     key={item.id}
                     onClick={() => handleNavigation(item.id)}
-                    className="flex items-center gap-2 rounded-xl bg-[#F2FAF9] px-3 py-3 text-left text-xs font-semibold text-[#527477] transition hover:bg-[#E5F5F2] hover:text-[#147D80]"
+                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
                   >
-                    <Icon size={17} />
+                    <Icon size={19} />
                     {item.label}
                   </button>
                 );
               })}
             </nav>
-          )}
-        </div>
-      </header>
 
+            {/* Drawer Footer */}
+            <div className="border-t border-white/10 p-4">
+              <button
+                onClick={handleLogout}
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+              >
+                <LogOut size={19} />
+                Logout
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
       <main className="mx-auto max-w-[1600px] space-y-9 px-5 py-8 md:px-10 md:py-10">
-
         {/* OVERVIEW */}
         <section
           id="overview"
@@ -501,10 +541,7 @@ const AdminDashboard = () => {
             disabled={isLoading}
             className="flex items-center justify-center gap-2 self-start rounded-xl border border-[#DCEAE7] bg-white px-5 py-3 text-sm font-semibold text-[#527477] shadow-sm transition hover:bg-[#E5F5F2] disabled:opacity-60 md:self-auto"
           >
-            <RefreshCw
-              size={17}
-              className={isLoading ? "animate-spin" : ""}
-            />
+            <RefreshCw size={17} className={isLoading ? "animate-spin" : ""} />
             Refresh dashboard
           </button>
         </section>
@@ -658,13 +695,10 @@ const AdminDashboard = () => {
 
           {globalSearchTerm ? (
             <div className="mt-5 space-y-5">
-
               {/* DOCTOR RESULTS */}
               <div>
                 <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#123C43]">
-                    Doctors
-                  </h3>
+                  <h3 className="text-sm font-bold text-[#123C43]">Doctors</h3>
                   <span className="text-xs text-[#789194]">
                     {globalDoctorResults.length} results
                   </span>
@@ -692,16 +726,11 @@ const AdminDashboard = () => {
                         </div>
                       </div>
 
-                      <ArrowUpRight
-                        size={17}
-                        className="text-[#147D80]"
-                      />
+                      <ArrowUpRight size={17} className="text-[#147D80]" />
                     </button>
                   ))
                 ) : (
-                  <p className="text-sm text-[#789194]">
-                    No matching doctors.
-                  </p>
+                  <p className="text-sm text-[#789194]">No matching doctors.</p>
                 )}
               </div>
 
@@ -1000,10 +1029,7 @@ const AdminDashboard = () => {
 
           {filteredDoctors.length === 0 ? (
             <div className="py-12 text-center">
-              <Stethoscope
-                size={36}
-                className="mx-auto text-[#147D80]"
-              />
+              <Stethoscope size={36} className="mx-auto text-[#147D80]" />
               <p className="mt-4 font-semibold text-[#123C43]">
                 {doctors.length === 0
                   ? "No doctors registered yet"
@@ -1161,10 +1187,7 @@ const AdminDashboard = () => {
 
           {filteredAppointments.length === 0 ? (
             <div className="py-14 text-center">
-              <CalendarDays
-                size={36}
-                className="mx-auto text-[#147D80]"
-              />
+              <CalendarDays size={36} className="mx-auto text-[#147D80]" />
               <p className="mt-4 font-semibold text-[#123C43]">
                 No matching appointments
               </p>
@@ -1220,7 +1243,7 @@ const AdminDashboard = () => {
                       <td className="px-4 py-5">
                         <span
                           className={`rounded-full px-3 py-1.5 text-xs font-bold capitalize ${getAppointmentStyle(
-                            appointment.status
+                            appointment.status,
                           )}`}
                         >
                           {appointment.status || "Unknown"}
@@ -1256,10 +1279,7 @@ const AdminDashboard = () => {
 
           {recentActivity.length === 0 ? (
             <div className="py-10 text-center">
-              <ClipboardList
-                size={35}
-                className="mx-auto text-[#147D80]"
-              />
+              <ClipboardList size={35} className="mx-auto text-[#147D80]" />
               <p className="mt-3 font-semibold text-[#123C43]">
                 No recent activity
               </p>
@@ -1317,7 +1337,7 @@ const AdminDashboard = () => {
                       {formatDate(
                         appointment.updatedAt ||
                           appointment.createdAt ||
-                          appointment.appointmentDate
+                          appointment.appointmentDate,
                       )}
                     </div>
                   </div>
