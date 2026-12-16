@@ -1,7 +1,9 @@
+
 import doctorModel from "../models/doctorModel.js";
 import userModel from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 import cloudinary from "../config/cloudinary.js";
+import appointmentModel from "../models/appointmentModel.js";
 
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
@@ -15,7 +17,7 @@ const uploadToCloudinary = (fileBuffer) => {
         } else {
           resolve(result);
         }
-      },
+      }
     );
 
     uploadStream.end(fileBuffer);
@@ -58,6 +60,7 @@ const addDoctor = async (req, res) => {
         message: "Email already registered",
       });
     }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const newUser = await userModel.create({
@@ -66,6 +69,7 @@ const addDoctor = async (req, res) => {
       password: hashedPassword,
       role: "doctor",
     });
+
     console.log("NEW DOCTOR USER ID:", newUser._id);
 
     const doctor = await doctorModel.create({
@@ -130,7 +134,7 @@ const getAllDoctors = async (req, res) => {
     const doctors = await doctorModel
       .find()
       .select(
-        "name specialization qualifications experience consultationFee hospitalName available currentStatus statusMessage expectedReturnTime statusUpdatedAt",
+        "name specialization qualifications experience consultationFee hospitalName available currentStatus statusMessage expectedReturnTime statusUpdatedAt"
       );
 
     res.status(200).json({
@@ -165,6 +169,7 @@ const getDoctorById = async (req, res) => {
     });
   }
 };
+
 // UPDATE DOCTOR LIVE STATUS
 const updateDoctorStatus = async (req, res) => {
   try {
@@ -249,7 +254,7 @@ const getMyDoctorProfile = async (req, res) => {
   }
 };
 
-
+// UPDATE DOCTOR PROFILE
 const updateDoctorProfile = async (req, res) => {
   try {
     const {
@@ -301,7 +306,10 @@ const updateDoctorProfile = async (req, res) => {
     }
 
     // Remove existing profile picture
-    if (removeProfilePicture === "true" || removeProfilePicture === true) {
+    if (
+      removeProfilePicture === "true" ||
+      removeProfilePicture === true
+    ) {
       if (doctor.profilePicture?.publicId) {
         try {
           await cloudinary.uploader.destroy(
@@ -331,7 +339,7 @@ const updateDoctorProfile = async (req, res) => {
     const updatedDoctor = await doctorModel.findOneAndUpdate(
       { userId: req.user._id },
       { $set: updates },
-      { new: true, runValidators: true },
+      { new: true, runValidators: true }
     );
 
     // Keep User name synchronised
@@ -352,6 +360,65 @@ const updateDoctorProfile = async (req, res) => {
   }
 };
 
+// DELETE DOCTOR (ADMIN)
+const deleteDoctor = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Find doctor
+    const doctor = await doctorModel.findById(id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        message: "Doctor not found",
+      });
+    }
+
+    // Check for active appointments
+    const activeAppointment = await appointmentModel.findOne({
+      doctorId: doctor._id,
+      status: "booked",
+    });
+
+    if (activeAppointment) {
+      return res.status(400).json({
+        message:
+          "Cannot delete this doctor because they have active appointments. Complete or cancel those appointments first.",
+      });
+    }
+
+    // Delete profile picture from Cloudinary
+    if (doctor.profilePicture?.publicId) {
+      try {
+        await cloudinary.uploader.destroy(
+          doctor.profilePicture.publicId
+        );
+      } catch (cloudinaryError) {
+        console.error("CLOUDINARY DELETE ERROR:", cloudinaryError);
+      }
+    }
+
+    // Delete doctor profile
+    await doctorModel.findByIdAndDelete(id);
+
+    // Delete linked login account
+    if (doctor.userId) {
+      await userModel.findByIdAndDelete(doctor.userId);
+    }
+
+    res.status(200).json({
+      message: "Doctor deleted successfully",
+    });
+  } catch (error) {
+    console.error("DELETE DOCTOR ERROR:", error);
+
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+// EXPORT CONTROLLERS
 export {
   addDoctor,
   updateAvailability,
@@ -360,4 +427,5 @@ export {
   getMyDoctorProfile,
   updateDoctorStatus,
   updateDoctorProfile,
+  deleteDoctor,
 };

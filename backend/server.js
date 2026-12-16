@@ -1,18 +1,16 @@
 import express from "express"
 import cors from 'cors';
-import 'dotenv/config'
+import "dotenv/config";
+
 import connectDB from "./config/mongodb.js";
 import authRoutes from "./routes/authRoutes.js";
-import dotenv  from "dotenv";
 import userRouter from "./routes/userRouter.js";
 import doctorRouter from "./routes/doctorRoutes.js";
 import appointmentRouter from "./routes/appointmentRoutes.js";
+
 import {createServer} from "http";
 import { Server } from "socket.io";
 
-
-
-dotenv.config();
 
 //app config
 
@@ -37,22 +35,23 @@ io.on("connection", (socket) => {
 });
 
 //middleswares
-
 app.use(express.json());
 app.use(cors());
+
+//API ROUTES
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRouter);
 app.use("/api/doctor", doctorRouter);
 app.use("/api/appointment", appointmentRouter);
+
+// Database connection
 connectDB();
 
 //test API
-
 app.get('/',(req,res)=>{
     res.send("QueueLess Server is working ")
 })
 
-//app.listen(port ,() => console.log('server started on PORT:'+port))
 httpServer.listen(port, () => {
   console.log("server started on PORT:" + port);
 });

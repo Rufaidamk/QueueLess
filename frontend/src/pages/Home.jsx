@@ -117,7 +117,9 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    const socket = io("http://localhost:5000");
+    const socket = io( 
+      import.meta.env.VITE_API_URL.replace("/api", "")
+  );
 
     socket.on("doctorStatusUpdated", (updatedDoctor) => {
       setDoctors((previousDoctors) =>
@@ -522,7 +524,7 @@ function Home() {
           )}
 
           {!loading && !error && filteredDoctors.length > 0 && (
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
               {filteredDoctors.map((doctor) => (
                 <div
                   key={doctor._id}

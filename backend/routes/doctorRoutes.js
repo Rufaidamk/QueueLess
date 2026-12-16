@@ -1,6 +1,6 @@
 import express from 'express';
 import authMiddleware from "../middlewares/authMiddleware.js";
-import { addDoctor,updateAvailability ,getMyDoctorProfile,getAllDoctors ,getDoctorById ,updateDoctorStatus ,updateDoctorProfile} from '../controllers/doctorController.js';
+import { addDoctor,updateAvailability ,getMyDoctorProfile,getAllDoctors ,getDoctorById ,updateDoctorStatus ,updateDoctorProfile ,deleteDoctor} from '../controllers/doctorController.js';
 import adminMiddleware from '../middlewares/adminMiddleware.js';
 import  doctorMiddleware from '../middlewares/doctorMiddleware.js';
 import upload from "../middlewares/uploadMiddleware.js";
@@ -15,6 +15,7 @@ doctorRouter.get("/all", getAllDoctors);
 doctorRouter.patch( "/status", authMiddleware, doctorMiddleware, updateDoctorStatus);
 doctorRouter.get("/me", authMiddleware,doctorMiddleware, getMyDoctorProfile);
 doctorRouter.patch( "/profile", authMiddleware, doctorMiddleware, upload.single("profilePicture"), updateDoctorProfile);
+doctorRouter.delete("/:id", authMiddleware,  adminMiddleware, deleteDoctor);
 
 
 // Dynamic route LAST
