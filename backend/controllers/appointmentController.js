@@ -73,18 +73,7 @@ const bookAppointment = async (req, res) => {
         message: "You already have an appointment with this doctor on this day.",
       });
     }
-    
-
-    // const existingAppointments = await appointmentModel.countDocuments({
-    //   doctorId,
-    //   appointmentDate: {
-    //     $gte: startOfDay,
-    //     $lte: endOfDay,
-    //   },
-    //   status: { $ne: "cancelled" },
-    // });
-
-    // const tokenNumber = existingAppointments + 1;
+  
 
      const lastAppointment = await appointmentModel
       .findOne({
