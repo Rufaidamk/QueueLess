@@ -66,7 +66,7 @@ app.get("/", (req, res) => {
     <html>
       <head>
         <title>QueueLess</title>
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+       <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231e2672'/%3E%3Ctext x='50' y='73' text-anchor='middle' font-family='Arial' font-size='76' font-weight='bold' fill='%2338bdf8'%3EQ%3C/text%3E%3C/svg%3E">
       </head>
       <body>
         <h1>QueueLess</h1>
@@ -78,7 +78,7 @@ app.get("/", (req, res) => {
 
 app.get("/favicon.svg", (req, res) => {
   res.type("image/svg+xml").send(`
-    
+
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <rect width="100" height="100" rx="22" fill="#1e2672"/>
   <text
