@@ -33,9 +33,11 @@ io.on("connection", (socket) => {
 
 app.use(express.json());
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL || "*",
-}));
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "*",
+  }),
+);
 
 let dbPromise;
 
@@ -59,7 +61,31 @@ app.use("/api/doctor", doctorRouter);
 app.use("/api/appointment", appointmentRouter);
 
 app.get("/", (req, res) => {
-  res.send("QueueLess Server is working");
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>QueueLess</title>
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+      </head>
+      <body>
+        <h1>QueueLess</h1>
+        <p>Server is working successfully.</p>
+      </body>
+    </html>
+  `);
+});
+
+app.get("/favicon.svg", (req, res) => {
+  res.type("image/svg+xml").send(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="22" fill="#1e2672"/>
+      <circle cx="46" cy="45" r="25" fill="none"
+        stroke="#38bdf8" stroke-width="10"/>
+      <path d="M62 62 L82 82" stroke="#38bdf8"
+        stroke-width="11" stroke-linecap="round"/>
+    </svg>
+  `);
 });
 
 if (!process.env.VERCEL) {
