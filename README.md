@@ -6,7 +6,7 @@ QueueLess is a MERN stack web application designed to simplify hospital appointm
 
 ##  Live Demo
 
-[Open QueueLess](https://queueless-frontend-six.vercel.app/)
+Live Website: https://queueless-frontend-six.vercel.app/
 
 ## Features
 
