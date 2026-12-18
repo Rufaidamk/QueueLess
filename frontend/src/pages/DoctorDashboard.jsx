@@ -277,9 +277,7 @@ function DoctorDashboard() {
   useEffect(() => {
     if (!doctorProfile?._id) return;
 
-    const socket = io(
-      import.meta.env.VITE_API_URL.replace("/api", "")
-    );
+    const socket = io(import.meta.env.VITE_API_URL.replace("/api", ""));
 
     const handleQueueUpdate = (data) => {
       if (String(data.doctorId) === String(doctorProfile._id)) {
@@ -385,7 +383,7 @@ function DoctorDashboard() {
       return "bg-red-50 text-red-600";
     }
 
-    return "bg-blue-50 text-blue-700";
+   return "bg-[#E5F5F2] text-[#147D80]";
   };
 
   const menuItems = [
@@ -651,15 +649,16 @@ function DoctorDashboard() {
           {/* OVERVIEW */}
           {activeSection === "overview" && (
             <>
+
               {/* Today's clinic */}
               <section className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <h1 className="text-3xl font-bold text-[#1F2347] md:text-4xl">
+                  <h1 className="text-3xl font-bold text-[#123C43] md:text-4xl">
                     Today's clinic
                   </h1>
                   <button
                     onClick={handleToggleBreak}
-                    className="rounded-full border-2 border-[#1226A8] bg-white px-6 py-3 text-sm font-bold text-[#1226A8] transition hover:bg-[#EEF0FA]"
+                    className="rounded-full border-2 border-[#147D80] bg-white px-6 py-3 text-sm font-bold text-[#147D80] transition hover:bg-[#E5F5F2]"
                   >
                     {currentStatus === "available"
                       ? "Pause for a break"
@@ -671,24 +670,24 @@ function DoctorDashboard() {
                   {clinicStats.map(([value, label]) => (
                     <div
                       key={label}
-                      className="rounded-2xl border border-[#D9DCEF] bg-white p-5 text-[#1F2347]"
+                      className="rounded-2xl border border-[#DCEAE7] bg-white p-5 text-[#123C43]"
                     >
                       <p className="text-4xl font-semibold">{value}</p>
-                      <p className="mt-1">{label}</p>
+                      <p className="mt-1 text-[#789194]">{label}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[#1226A8] p-8 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[#CDEAE4] p-8 text-[#123C43]">
                   <div>
-                    <p className="text-[#C9D6FF]">With you now</p>
+                    <p className="font-semibold text-[#147D80]">With you now</p>
                     <p className="text-3xl font-bold md:text-4xl">
                       {currentPatient
                         ? `#${currentPatient.tokenNumber} · ${currentPatient.patientId?.name || "Patient"}`
                         : "No patient waiting"}
                     </p>
                     {currentPatient && (
-                      <p className="mt-1 text-[#C9D6FF]">
+                      <p className="mt-2 text-[#527477]">
                         Booked for{" "}
                         {new Date(
                           currentPatient.appointmentDate,
@@ -706,13 +705,13 @@ function DoctorDashboard() {
                         onClick={() =>
                           handleCompleteAppointment(currentPatient._id)
                         }
-                        className="rounded-full bg-[#38BDF8] px-6 py-3 text-sm font-bold text-[#101850]"
+                        className="rounded-full bg-[#147D80] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#123C43]"
                       >
                         Complete and call next
                       </button>
                       <button
                         onClick={() => handleMissed(currentPatient._id)}
-                        className="rounded-full border-2 border-white px-6 py-3 text-sm font-bold text-white"
+                        className="rounded-full border-2 border-[#147D80] bg-white px-6 py-3 text-sm font-bold text-[#147D80] transition hover:bg-[#F2FAF9]"
                       >
                         Did not arrive
                       </button>
@@ -720,18 +719,18 @@ function DoctorDashboard() {
                   )}
                 </div>
 
-                <div className="rounded-3xl border border-[#D9DCEF] bg-white p-6">
-                  <h2 className="mb-3 text-xl font-bold text-[#1F2347]">
+                <div className="rounded-3xl border border-[#DCEAE7] bg-white p-6">
+                  <h2 className="mb-3 text-xl font-bold text-[#123C43]">
                     Up next
                   </h2>
 
                   {upNext.length === 0 ? (
-                    <p className="text-[#565A78]">No one else is waiting.</p>
+                    <p className="text-[#789194]">No one else is waiting.</p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[520px] text-left text-[#1F2347]">
+                      <table className="w-full min-w-[520px] text-left text-[#123C43]">
                         <thead>
-                          <tr className="border-b border-[#D9DCEF]">
+                          <tr className="border-b border-[#DCEAE7]">
                             <th className="p-3">Token</th>
                             <th className="p-3">Patient</th>
                             <th className="p-3">Time</th>
@@ -742,7 +741,7 @@ function DoctorDashboard() {
                           {upNext.map((item) => (
                             <tr
                               key={item._id}
-                              className="border-b border-[#D9DCEF]"
+                              className="border-b border-[#E8F0EF]"
                             >
                               <td className="p-3 font-bold">
                                 #{item.tokenNumber}
@@ -759,7 +758,7 @@ function DoctorDashboard() {
                                 })}
                               </td>
                               <td className="p-3">
-                                <span className="rounded-full bg-[#E4E8FB] px-4 py-1 text-sm font-semibold">
+                                <span className="rounded-full bg-[#E5F5F2] px-4 py-1 text-sm font-semibold text-[#147D80]">
                                   Booked
                                 </span>
                               </td>
