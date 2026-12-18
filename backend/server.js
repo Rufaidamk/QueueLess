@@ -78,13 +78,19 @@ app.get("/", (req, res) => {
 
 app.get("/favicon.svg", (req, res) => {
   res.type("image/svg+xml").send(`
+    
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-      <rect width="100" height="100" rx="22" fill="#1e2672"/>
-      <circle cx="46" cy="45" r="25" fill="none"
-        stroke="#38bdf8" stroke-width="10"/>
-      <path d="M62 62 L82 82" stroke="#38bdf8"
-        stroke-width="11" stroke-linecap="round"/>
-    </svg>
+  <rect width="100" height="100" rx="22" fill="#1e2672"/>
+  <text
+    x="50"
+    y="73"
+    text-anchor="middle"
+    font-family="Arial, sans-serif"
+    font-size="76"
+    font-weight="bold"
+    fill="#38bdf8"
+  >Q</text>
+</svg>
   `);
 });
 
